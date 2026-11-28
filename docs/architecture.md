@@ -1,49 +1,34 @@
 # Repository architecture
 
-The repository holds reusable engineering workflows for coding agents. A skill's identifier is recorded in `catalog.json`; its source package is `skills/<category-id>/<skill-id>/SKILL.md`. Category containers are organizational only. Installers resolve each package through catalog membership and install it flat as `<agent-skills>/<skill-id>`. [V2 scope and migration map](../SCOPE.md)
+`catalog.json` is the canonical catalog of skill IDs and category assignments. Source packages live at `skills/<category-id>/<skill-id>/`. The category organizes the source tree and the installer places each package flat under its stable skill ID. Package boundaries are the owning skill directory, including its `SKILL.md` and any nested references, scripts, and assets. [Toolkit scope](../SCOPE.md) · [Skill Authoring Standard](skill-authoring.md)
 
 | Path | Responsibility |
 | --- | --- |
-| `skills/` | Canonical skill instructions and resources |
-| `catalog.json` | Category definitions and unique skill membership by ID |
-| `tooling/` | Offline installer, validators, generated README catalog tooling, repository checks, and locked maintainer dependencies |
-| `scripts/` | Compatibility entrypoints for older checkouts and submodule instructions |
-| `tests/` | Deterministic installer, catalog, resource, and specification regressions |
-| `evals/` | Offline evaluation cases and fixtures, plus manual skill verification guidance |
-| `docs/` | Architecture and compatibility guidance |
-| `templates/` | Reusable authoring templates excluded from skill discovery and installation |
-| `.github/` and `Taskfile.yml` | Hosted and local quality gates |
+| `catalog.json` and `skills/` | Skill identity, category membership, and portable packages |
+| `tooling/` | Repository installer and maintainer utilities |
+| `scripts/` and `.scripts/` | Compatibility entrypoints for existing installer callers |
+| `tests/` | Offline regression and specification tests |
+| `evals/` | Routing cases, fixtures, and manual behavior verification |
+| `docs/` and `templates/` | Maintainer guidance and opt-in authoring examples |
+| `Taskfile.yml` and `.github/workflows/` | Local and hosted quality gates |
 
-## Context boundaries
+## Tooling ownership
 
-See the [context engineering architecture](context-architecture.md) for the separation of runtime instructions, consumer policy, reusable skills and project evidence. The project instruction templates are opt-in examples, not installer-managed resources.
+| Tool | Responsibility |
+| --- | --- |
+| `tooling/skills.py` | Standard-library installer and offline catalog, layout, and resource validation |
+| `tooling/validate_yaml.py` and `tooling/spec/` | Repository YAML and skill frontmatter checks using the pinned upstream validator and dependency lock |
+| `tooling/generate_readme.py` | Generate or check the README catalog and inventory from repository metadata |
+| `tooling/evaluation_cases.py` and `tooling/eval_pilot.py` | Load and validate offline evaluation cases, plan manual comparisons, and grade pilot fixtures |
+| `tooling/check.sh` | Shared specification, syntax, static analysis, and documentation commands for Task and CI |
 
-## Categories
+Tools resolve repository inputs from the checkout containing the entrypoint. The installer resolves the consuming project from `--target` or the caller's working directory. Copy mode produces an independent snapshot. Relative symlinks continue to work when the project and source checkout move together with their relative layout intact. [Installer compatibility and migration](compatibility.md)
 
-The catalog registers these categories with stable IDs. Each skill belongs to one primary category. The validator compares unique catalog membership with physical category directories, rejecting missing, duplicate, misplaced, and unregistered skill packages. [Catalog and current mappings](../catalog.json)
+Keep consumer instructions, project policy, and verification commands with the consuming project. The installer manages skill directories. The project instruction templates are opt-in examples. [Context engineering architecture](context-architecture.md)
 
-- Software Engineering
-- Software Architecture
-- Bug Fixing and Reliability
-- Testing and Quality Assurance
-- Software Delivery
-- Engineering Productivity
-- AI Engineering
+## Extension points for releases
 
-## Skill contract
-
-Each `SKILL.md` starts with YAML frontmatter containing a `name` that matches the parent directory and a `description` that tells agents what the workflow does and when to use it. Optional standard fields are `license`, `compatibility`, `metadata`, and experimental `allowed-tools`. Agent support for experimental fields varies. Metadata keys and values are YAML strings. Quote values such as `true` or `1.0` when they represent text. [Agent Skills specification](https://agentskills.io/specification)
-
-Keep the main instructions concise and usable for common tasks. The specification recommends keeping the entrypoint under 500 lines and instructions below 5,000 tokens. Link detailed guidance and other resources by portable paths relative to the owning skill. For substantial technical material, group focused references by technology and state when a task warrants reading each one. Add positive and near-miss routing cases. Optional client metadata stays outside the portable frontmatter. [Contribution standards](../CONTRIBUTING.md), [Specification recommendations](https://agentskills.io/specification#progressive-disclosure)
-
-Follow the [Skill Authoring Guide](skill-authoring.md) for recommended Markdown conventions and use the [Skill Template](../templates/SKILL.md) as a starting point. These conventions complement the official specification without imposing additional format requirements.
-
-See the [Phase 2.8 catalog audit](skill-audit.md) for the historical baseline and documented technical depth gaps.
-
-## Validation and installation boundaries
-
-The Python 3.10+ installer uses only the standard library. It resolves package sources through the catalog, installs flat skill directories, and checks bundled Markdown resource paths and ownership before writing. The offline `validate` command also checks category membership and layout. Evaluation cases follow the same catalog categories. The maintainer gate uses PyYAML and the pinned official `skills-ref` metadata validator. Repository checks enforce YAML types and duplicate-key handling; Lychee checks Markdown links and anchors. [Reference implementation](https://github.com/agentskills/agentskills/tree/f130f348f502d9804278a617f86929846896d2e9/skills-ref), [Maintainer dependency lock](../tooling/spec/uv.lock)
-
-The installer supports project and user scope. A relative symlink follows the checked-out skill while a copied skill is an independently verified snapshot. Existing skill folders, installation scopes, and agent destinations are compatibility boundaries. [Installer compatibility](compatibility.md)
-
-A repository-owner licensing decision is a prerequisite for future redistribution. [License status](../README.md#license)
+- Use the source revision and `catalog.json` to identify a repository release. If independent skill versions are needed later, associate them with stable skill IDs so category moves can preserve package identity.
+- Detect changes by comparing catalog membership and the complete skill package trees between revisions. Include additions, removals, moves, nested resources, and executable bit changes.
+- Build future artifacts from self-contained skill directories. A release manifest can record the source revision, skill IDs, artifact names, and content digests. Verify integrity and exercise installation from staged artifacts before publication.
+- Keep release orchestration in CI and reuse the local quality gates. Resolve redistribution licensing before publishing packages. [Current licensing status](../README.md#license)

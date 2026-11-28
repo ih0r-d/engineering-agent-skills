@@ -39,4 +39,4 @@ For an A/B comparison, use independently authenticated agent sessions under your
 
 The Java and Python graders in [eval_pilot.py](../tooling/eval_pilot.py) accept an isolated command executor supplied by the caller. Run candidate code only in a disposable test environment without network or credentials. The automated checks use known fixture and test sources.
 
-Keep private observations outside the repository. Any legacy local artifacts under `.eval-results/` remain ignored by Git.
+Keep private observations outside the repository.

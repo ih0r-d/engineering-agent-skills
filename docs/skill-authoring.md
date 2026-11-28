@@ -41,7 +41,7 @@ For workflows with multiple modes, state which mode allows edits and what requir
 
 ## Evaluation
 
-Define observable success, relevant edge cases, positive and negative activation, and responsibility boundaries. For specialized references, include cases with relevant technology evidence and cases with misleading, absent, or unsupported technology signals. Compare agent runs with and without the skill (or against the previous version) on equivalent tasks. Judge correctness first, then context, latency, or cost. Offline schema and fixture checks do not demonstrate behavioral effectiveness; never claim effectiveness without execution evidence. Follow the [evaluation protocol](../evals/README.md).
+Define observable success, relevant edge cases, positive and negative activation, and responsibility boundaries. For specialized references, cover both relevant technology evidence and misleading, absent, or unsupported signals. Use offline checks for schemas and fixtures. Verify skill activation and task outcomes manually during engineering work. Optional manual comparisons can use equivalent tasks with and without the skill or against the previous version. [Evaluation guide](../evals/README.md)
 
 ## Repository resources
 

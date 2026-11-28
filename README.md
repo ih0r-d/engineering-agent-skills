@@ -4,19 +4,11 @@
 
 [![CI](https://github.com/ih0r-d/engineering-agent-skills/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/ih0r-d/engineering-agent-skills/actions/workflows/validate.yml) [![Agent Skills specification](https://img.shields.io/badge/format-Agent%20Skills-57534e)](https://agentskills.io/specification)
 
-This repository is a toolkit, not an agent runtime or orchestration framework. It does not replace Codex, Claude Code, Copilot, or another coding agent, and it does not require a particular model provider. Compatible clients discover and use the skill packages they support.
+Compatible agents use these self-contained packages to select an engineering workflow and load the technical guidance relevant to the task.
+
+**Made in Ukraine 🇺🇦**
 
 [Quick Start](#quick-start) · [Agent support](#agent-support) · [Skill catalog](#skill-catalog) · [Architecture](#how-the-toolkit-works) · [Contributing](CONTRIBUTING.md)
-
-## What the toolkit provides
-
-- Workflows spanning the software development lifecycle, from requirements through maintenance.
-- Specialist engineering capabilities with explicit scopes, practical steps, and verification guidance.
-- Focused technical references that are selected when relevant rather than loaded as a catalog-wide manual.
-- Self-contained skill packages with optional executable scripts and reusable engineering templates.
-- An offline installer and deterministic checks for package structure, resource links, installation safety, and evaluation data.
-
-Context efficiency is a design objective: agents can select one workflow and load only the details its task needs. No measured token savings or behavioral improvements are claimed.
 
 ## Quick Start
 
@@ -51,20 +43,15 @@ You can also explicitly invoke a skill using the client’s supported syntax, su
 
 ## Agent support
 
-The installer and client compatibility are separate: the installer creates directories, while each agent controls skill discovery and invocation.
+The built-in installer supports project and user scope for Codex and Claude Code. Each client controls discovery and invocation.
 
-| Client | Installer target | Documented skill locations | Compatibility status |
-| --- | --- | --- | --- |
-| Codex | Yes; project and user scope | `.agents/skills/`, `~/.agents/skills/` | Destination layouts are covered by installer tests; live routing is client/version dependent. |
-| Claude Code | Yes; project and user scope | `.claude/skills/`, `~/.claude/skills/` | Destination layouts are covered by installer tests; live routing is client/version dependent. |
-| GitHub Copilot | No | Surface-specific locations include project `.agents/skills/` and personal skill directories. | Agent Skills support and locations are documented. Use client-specific setup; this installer does not target Copilot, and runtime discovery is not independently verified here. |
+| Client | Installer support | Locations |
+| --- | --- | --- |
+| Codex | Project and user | `.agents/skills/`, `~/.agents/skills/` |
+| Claude Code | Project and user | `.claude/skills/`, `~/.claude/skills/` |
+| GitHub Copilot | Manual setup | Use the instructions for your Copilot surface |
 
-Clients that implement the [Agent Skills specification](https://agentskills.io/specification) may be able to use the portable packages through their own discovery paths. The standard does not guarantee that every client implements every capability. Check the client’s current setup documentation before choosing a location.
-
-- [Codex skill documentation](https://developers.openai.com/codex/skills)
-- [Claude Code skills](https://code.claude.com/docs/en/skills)
-- [GitHub Copilot Agent Skills](https://docs.github.com/en/copilot/concepts/customizations/agent-skills)
-- [Installer and client compatibility notes](docs/compatibility.md)
+Other Agent Skills clients may discover the portable packages through their own setup. [Client compatibility and verification boundaries](docs/compatibility.md)
 
 ## Installation modes
 
@@ -105,24 +92,6 @@ python3 .tooling/engineering-agent-skills/tooling/skills.py install \
 ```
 
 Review the preview, then rerun without `--dry-run`. The installer creates relative symlinks by default; the submodule and project should move together. Initialize the pinned checkout after cloning with `git submodule update --init --recursive`. Adding or updating the submodule changes consumer-repository Git metadata; the skill installer itself does not run Git commands.
-
-## Example engineering tasks
-
-Prompts describe user intent; they do not guarantee that a specific client will select a particular skill automatically. Skills can be invoked explicitly where the client supports it.
-
-- “Draft a specification for checkout retries with observable acceptance criteria for duplicates and partial failures.” — `write-spec`.
-- “Clarify which checkout failures can be retried and who decides the duplicate-charge policy.” — `clarify-requirements`.
-- “Simplify repeated parsing without changing which inputs are accepted.” — `refactor-code`.
-- “Assess the existing order service's data ownership and failure propagation.” — `review-architecture`.
-- “Implement the approved checkout retry contract and verify the acceptance criteria.” — `implement`.
-- “Review this Java change for data races, `CompletableFuture` cancellation, and binary API compatibility.” — `review-code` with its Java review guidance.
-- “Investigate this `OutOfMemoryError: Metaspace`; compare classloader activity and available JVM evidence before suggesting tuning.” — `debug` with its JVM diagnostics guidance.
-- “Diagnose why the GitHub Actions deploy job cannot retrieve an artifact produced by an earlier job.” — `manage-ci-cd`.
-- “Prepare a production hotfix and backport plan. Identify the target release lines and tests; do not push, tag, publish, or deploy.” — `debug`, `manage-git`, and `release-software` as relevant.
-- “Design a Spring Boot service and draft an ADR for the selected persistence boundary. Do not implement it.” — `design-system`.
-- “Create a risk-based test strategy for a Spring Boot service that reserves inventory and charges cards.” — `test-code`.
-
-Composition is task-dependent. The toolkit does not provide an orchestration runtime or mandatory multi-skill pipeline.
 
 ## Skill catalog
 
@@ -195,7 +164,7 @@ The catalog below is generated from `catalog.json` and each skill’s YAML front
 
 ## Software development lifecycle
 
-The catalog covers each lifecycle stage through focused, composable skills. A project or agent can select the relevant capabilities; the arrows show a common relationship, not an automatic pipeline.
+Start with the requested outcome. `implement` changes behavior against acceptance criteria. `refactor-code` improves structure while preserving caller behavior. `review-code` returns read-only findings. `debug` diagnoses failures and can apply a scoped fix when authorized. Combine workflows as the task requires. The diagram shows common handoffs.
 
 ```mermaid
 flowchart LR
@@ -233,7 +202,7 @@ flowchart LR
     Asset --> Result
 ```
 
-Project instructions supply repository-specific policy; the skill supplies a reusable workflow; references contain deeper subject expertise; scripts perform deterministic operations; assets provide reusable output structures. Project documentation, code, and tests supply the evidence. Select references using the requested outcome and the relevant technology, framework, and version. Explicit user requirements take precedence over inferred choices. Use the generic workflow and project conventions when no relevant reference applies. [V2 scope and extension policy](SCOPE.md)
+Project instructions supply local policy, and project documentation, code, and tests supply evidence. Skills provide the workflow and select focused references based on the task and relevant technology, framework, and version. Explicit user requirements take precedence. For example, a Java review can use Java API compatibility guidance, and a shell diagnosis can use a reference for the actual interpreter. When specialized guidance is unavailable, use the generic workflow and project conventions. [Toolkit scope](SCOPE.md) · [Context architecture](docs/context-architecture.md)
 
 Implementation, refactoring, debugging, and code review can use native subagents for independent tasks when available and authorized. The primary agent verifies combined results and follows the same workflow sequentially when delegation does not apply.
 
@@ -247,50 +216,13 @@ skill-id/
 └── assets/        # optional, reusable templates and data
 ```
 
-Each skill is a self-contained package; references, scripts, and assets are optional. The source repository groups packages under `skills/<category-id>/<skill-id>/`; the installer places each package flat under its skill ID. This repository recommends roughly 30–100 lines for most entrypoints and prefers fewer than 1,500 tokens. These are local advisory targets, not Agent Skills format requirements; necessary instructions take precedence.
-
-### Repository map
-
-| Path | Role |
-| --- | --- |
-| `skills/<category>/<skill>/` | Categorized source packages and their optional resources |
-| `catalog.json` | Single source for skill IDs and category membership |
-| `evals/` | Modular routing cases, fixtures, and evaluation protocol |
-| `docs/` | Architecture, compatibility, authoring, audit, and evaluation guidance |
-| `templates/` | Adaptable skill and project-instruction examples |
-| `tests/` | Offline regression and specification tests |
-| `tooling/` | Installer, validators, documentation generator, and maintainer checks |
-| `scripts/` | Historical compatibility entrypoints |
-| `.github/workflows/` | GitHub Actions validation workflow |
-| `Taskfile.yml` | Local validation and documentation tasks |
+The source repository groups self-contained packages under `skills/<category-id>/<skill-id>/`. The installer places each package flat under its skill ID. [Repository architecture](docs/architecture.md)
 
 ## Quality assurance and evaluation
 
-Deterministic checks validate format, catalog membership, resource boundaries, installer behavior in copy and symlink modes, bundled scripts, local Markdown links, evaluation schemas, fixtures, and routing-case coverage. These checks establish repository structure and test tooling behavior.
+Run `task ci` for the full maintainer checks. `task eval:check` validates routing expectations and deterministic fixtures offline. Verify actual skill selection and task outcomes manually during ordinary engineering work. [Evaluation guide](evals/README.md)
 
-The evaluation suite describes expected routing and behavior; case inventory is shown above. Cases are not successful model runs. Live evaluation requires an AI agent and the protocol in [evals/README.md](evals/README.md); live behavioral effectiveness has not been established by deterministic checks. Performance, token, latency, and cost comparisons are future measurement work.
-
-## Contributing and development
-
-Maintainer checks require Python 3.11+, Task, uv, Bash, ShellCheck, actionlint, zizmor, and Lychee. End-user installation does not require Task or the maintainer toolchain.
-
-```bash
-task validate       # catalog, resources, and specification gate
-task test           # deterministic unit and regression tests
-task eval:check     # evaluation schema, routing, and fixtures
-task eval:plan      # list prompts and fixtures for optional manual comparisons
-task docs:generate  # update generated README catalog
-task docs:check     # catalog freshness and Markdown links
-task ci             # full maintainer quality gates
-```
-
-See [CONTRIBUTING.md](CONTRIBUTING.md), the [canonical Skill Authoring Standard](docs/skill-authoring.md), [repository architecture](docs/architecture.md), [context architecture](docs/context-architecture.md), and the [evaluation protocol](evals/README.md).
-
-## Project direction
-
-**Completed foundations:** categorized skill catalog, context architecture, Authoring Standard v2, technical references, modular evaluation cases, standalone package portability, and reusable scripts and assets.
-
-Evaluation commands work offline. Skill behavior is verified manually as part of ordinary engineering work. [Evaluation guide](evals/README.md)
+See the maintainer prerequisites, focused checks, and authoring guidance before submitting changes. [Contributing](CONTRIBUTING.md) · [Skill Authoring Standard](docs/skill-authoring.md)
 
 ## License
 
