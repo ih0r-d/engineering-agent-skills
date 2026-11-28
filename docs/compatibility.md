@@ -14,7 +14,7 @@ Use `python3 /path/to/toolkit/tooling/skills.py` for new scripts and submodule i
 
 ## Migrating to v2
 
-1. With the installed revision still at the original toolkit path, identify the IDs you are replacing. Use the migration map and the approved catalog to choose their successors. [V2 migration map](../SCOPE.md#workflow-boundaries-and-v2-migration)
+1. With the installed revision still at the original toolkit path, identify the IDs you are replacing. Use the migration map and the approved catalog to choose their successors. [V2 migration map](#v2-migration-map)
 2. Preview uninstall for those IDs with the original installer, agent, and scope. Re-run without `--dry-run` after checking the selected paths. For example, for a Codex project with `java-quality` and `code-review` installed, run the command below from that project.
 3. Update the toolkit revision, install the selected v2 IDs, and update explicit skill invocations. Reinstall copied skills with retained IDs when you want to refresh their contents.
 
@@ -24,6 +24,37 @@ python3 /path/to/current-toolkit/.scripts/skills.py uninstall \
 ```
 
 If the checkout was already upgraded and a retired symlink is now dangling, use the earlier revision at the original toolkit path so the installer can verify its target. Preserve local edits and inspect ownership conflicts before retrying removal.
+
+## V2 migration map
+
+Use this map to replace the 35 pre-v2 identifiers. Former language skills contributed workflow-specific references to several destinations. The current category assignments are in the [catalog](../catalog.json).
+
+| V2 destination | Pre-v2 source |
+| --- | --- |
+| `implement` | Shared implementation guidance from `java-quality`, `python-quality`, and `shell-quality`. |
+| `review-code` | `code-review` and review guidance from the former language skills. |
+| `refactor-code` | `refactoring` and minimal-change guidance from `java-quality`. |
+| `design-system` | `system-design`, `api-design`, `architecture-decision`, and Java design guidance from `java-quality`. |
+| `review-architecture` | `architecture-review`. |
+| `debug` | `bug-investigation`, `root-cause-analysis`, `bug-fixing`, and diagnostic and correction guidance from `java-quality`, `python-quality`, and `shell-quality`. |
+| `analyze-performance` | `performance-analysis`. |
+| `analyze-incident` | `incident-analysis`. |
+| `test-code` | `test-strategy`, `unit-testing`, `integration-testing`, and shell verification guidance from `shell-quality`. |
+| `review-security` | `security-review`. |
+| `maintain-build` | `build-automation-quality`, `dependency-management`, and packaging guidance from `python-quality`. |
+| `maintain-containers` | `container-quality`. |
+| `manage-ci-cd` | `ci-cd`. |
+| `manage-git` | `git-workflow`. |
+| `release-software` | `release-engineering`. |
+| `deploy` | `deployment`. |
+| `clarify-requirements` | `requirements-analysis` for elicitation and clarification. |
+| `write-spec` | Requirements and acceptance-criteria guidance from `requirements-analysis`. |
+| `plan-work` | `implementation-planning`, `task-decomposition`. |
+| `write-docs` | `documentation-quality`. |
+| `handoff` | `engineering-handoff`. |
+| `author-skills` | `skill-authoring`. |
+| `evaluate-skills` | `skill-evaluation`. |
+| `manage-agent-context` | `context-engineering`, `prompt-engineering`, `token-optimization`. |
 
 ## Recovering from a partial operation
 
