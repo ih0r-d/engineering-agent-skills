@@ -9,7 +9,7 @@ tasks:
       - task --list
 
   validate:
-    desc: Validate catalog membership, skill resources, and the Agent Skills specification
+    desc: Validate catalog versions, membership, skill resources, and the Agent Skills specification
     cmds:
       - python3 -B tooling/skills.py validate
       - task: validate:spec
@@ -54,6 +54,31 @@ tasks:
     desc: Regenerate the README skill catalog from catalog.json and skill metadata
     cmds:
       - uv run --project tooling/spec --locked --no-python-downloads python -B tooling/generate_readme.py
+
+  version:
+    desc: Show the toolkit development version
+    cmds:
+      - python3 -B tooling/versioning.py show
+
+  version:list:
+    desc: List individual skill versions
+    cmds:
+      - python3 -B tooling/versioning.py list
+
+  version:check:
+    desc: Check catalog versions and any explicit released baselines
+    cmds:
+      - python3 -B tooling/versioning.py check {{.CLI_ARGS}}
+
+  version:diff:
+    desc: Compare a Git baseline with the working tree
+    cmds:
+      - python3 -B tooling/versioning.py diff {{.CLI_ARGS}}
+
+  version:bump:
+    desc: Preview or apply an explicit toolkit or skill version increment
+    cmds:
+      - python3 -B tooling/versioning.py bump {{.CLI_ARGS}}
 
   ci:
     desc: Run all required quality gates
