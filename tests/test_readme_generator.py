@@ -17,8 +17,10 @@ import generate_readme as generator
 
 class ReadmeGeneratorTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.catalog = {"categories": [{"id": "software-engineering", "name": "Software | Engineering",
-                                         "skills": ["sample-skill"]}]}
+        self.catalog = {"name": "engineering-agent-skills", "version": "0.1.0", "categories": [
+            {"id": "software-engineering", "name": "Software | Engineering",
+             "skills": [{"id": "sample-skill", "version": "0.1.0"}]},
+        ]}
         self.inventory = {"skills": 1, "categories": 1, "references": 2, "assets": 1, "scripts": 0,
                           "evaluation_cases": 3}
 
@@ -73,13 +75,15 @@ class ReadmeGeneratorTests(unittest.TestCase):
         catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         block = readme.split(generator.BEGIN, 1)[1].split(generator.END, 1)[0]
-        skill_ids = [skill for category in catalog["categories"] for skill in category["skills"]]
+        self.assertIn(f"**Development version:** `{catalog['version']}`", block)
+        skill_ids = [entry["id"] for category in catalog["categories"] for entry in category["skills"]]
         self.assertEqual(len(skill_ids), len(set(skill_ids)))
         table_rows = [line for line in block.splitlines() if line.startswith("| ")][2:]
         self.assertEqual(len(catalog["categories"]), len(table_rows))
         for category, row in zip(catalog["categories"], table_rows):
             self.assertTrue(row.startswith(f"| {category['name']} | "))
-            for skill in category["skills"]:
+            for entry in category["skills"]:
+                skill = entry["id"]
                 link = f"[`{skill}`](skills/{category['id']}/{skill}/SKILL.md)"
                 self.assertIn(link, row)
                 self.assertEqual(1, block.count(link))

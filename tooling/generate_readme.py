@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -25,6 +24,8 @@ def markdown_cell(value: str) -> str:
 def render_catalog(catalog: dict[str, Any], inventory: dict[str, int]) -> str:
     script_label = "script" if inventory["scripts"] == 1 else "scripts"
     lines = [
+        f"**Development version:** `{catalog['version']}`",
+        "",
         f"**Inventory:** {inventory['skills']} skills · {inventory['categories']} categories · "
         f"{inventory['references']} references · {inventory['assets']} assets · "
         f"{inventory['scripts']} {script_label} · "
@@ -34,7 +35,8 @@ def render_catalog(catalog: dict[str, Any], inventory: dict[str, int]) -> str:
         "| --- | --- |",
     ]
     for category in catalog["categories"]:
-        links = [f"[`{skill}`](skills/{category['id']}/{skill}/SKILL.md)" for skill in category["skills"]]
+        links = [f"[`{entry['id']}`](skills/{category['id']}/{entry['id']}/SKILL.md)"
+                 for entry in category["skills"]]
         lines.append(f"| {markdown_cell(category['name'])} | {' · '.join(links)} |")
     return "\n".join(lines)
 
@@ -53,11 +55,9 @@ def load_catalog_content() -> tuple[dict[str, Any], dict[str, int]]:
     import validate_yaml
 
     try:
-        catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
+        catalog = skills.read_catalog()
         locations = skills.discover_skill_locations()
-        issues = skills.validate_catalog(
-            ROOT / "catalog.json", {location.name for location in locations}, locations,
-        )
+        issues = skills.catalog_layout_issues(catalog, {location.name for location in locations}, locations)
         if issues:
             raise ValueError("catalog validation failed: " + "; ".join(issues))
 

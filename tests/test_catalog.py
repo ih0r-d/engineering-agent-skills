@@ -28,7 +28,7 @@ class CatalogTests(unittest.TestCase):
     def test_repository_catalog_matches_approved_v2_assignments(self) -> None:
         catalog = json.loads(skills.CATALOG.read_text(encoding="utf-8"))
         self.assertEqual(APPROVED_V2_CATALOG, {
-            category["id"]: set(category["skills"]) for category in catalog["categories"]
+            category["id"]: {entry["id"] for entry in category["skills"]} for category in catalog["categories"]
         })
 
     def test_repository_catalog_covers_filesystem(self) -> None:
@@ -76,12 +76,61 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(["catalog.json: invalid skill ID '../implement' in 'engineering'",
                           "catalog.json: invalid skill ID False in 'engineering'"], issues)
 
+    def test_validates_initial_product_and_skill_versions(self) -> None:
+        data = self.sample_catalog(["review-code"], [])
+        catalog = skills.parse_catalog(json.dumps(data).encode())
+        self.assertEqual("engineering-agent-skills", catalog["name"])
+        self.assertEqual("0.1.0", catalog["version"])
+        self.assertEqual([("engineering", {"id": "review-code", "version": "0.1.0"})],
+                         list(skills.catalog_entries(catalog)))
+
+    def test_rejects_missing_and_malformed_catalog_fields(self) -> None:
+        cases = (
+            ({"name": "other"}, {}, "product name"),
+            ({"version": "v0.1.0"}, {}, "product version"),
+            ({"version": None}, {}, "product version"),
+            ({}, {"version": "0.01.0"}, "skill 'review-code' version"),
+            ({}, {"version": None}, "skill 'review-code' version"),
+            ({}, {"path": "redundant"}, "expected a skill object"),
+            ({"categories": []}, {}, "nonempty categories list"),
+        )
+        for root, entry, message in cases:
+            with self.subTest(root=root, entry=entry):
+                data = self.sample_catalog(["review-code"], [])
+                data["categories"][0]["skills"][0].update(entry)
+                data.update(root)
+                with self.assertRaisesRegex(skills.SkillError, message):
+                    skills.parse_catalog(json.dumps(data).encode())
+        data = self.sample_catalog(["review-code"], [])
+        del data["version"]
+        with self.assertRaisesRegex(skills.SkillError, "product version"):
+            skills.parse_catalog(json.dumps(data).encode())
+        data = self.sample_catalog(["review-code"], [])
+        del data["categories"][0]["skills"][0]["version"]
+        with self.assertRaisesRegex(skills.SkillError, "expected a skill object"):
+            skills.parse_catalog(json.dumps(data).encode())
+
+    def test_rejects_duplicate_fields_and_string_based_current_catalog(self) -> None:
+        with self.assertRaisesRegex(skills.SkillError, "duplicate JSON key 'version'"):
+            skills.parse_catalog(b'{"version":"0.1.0","version":"0.2.0"}')
+        legacy = b'{"categories":[{"id":"engineering","name":"Engineering","skills":["review-code"]}]}'
+        with self.assertRaisesRegex(skills.SkillError, "expected a skill object"):
+            skills.parse_catalog(legacy)
+        with self.assertRaisesRegex(skills.SkillError, "expected a skill object"):
+            skills.parse_catalog(b'{"name":"engineering-agent-skills","version":"0.1.0",' + legacy[1:],
+                                 allow_legacy=True)
+
     def issues(self, first: list, second: list, available: set[str]) -> list[str]:
-        categories = [
-            {"id": "engineering", "name": "Engineering", "skills": first},
-            {"id": "architecture", "name": "Architecture", "skills": second},
-        ]
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "catalog.json"
-            path.write_text(json.dumps({"categories": categories}), encoding="utf-8")
+            path.write_text(json.dumps(self.sample_catalog(first, second)), encoding="utf-8")
             return skills.validate_catalog(path, available)
+
+    @staticmethod
+    def sample_catalog(first: list, second: list) -> dict:
+        categories = [
+            {"id": category, "name": category.title(),
+             "skills": [{"id": entry, "version": "0.1.0"} for entry in entries]}
+            for category, entries in (("engineering", first), ("architecture", second))
+        ]
+        return {"name": "engineering-agent-skills", "version": "0.1.0", "categories": categories}

@@ -276,9 +276,11 @@ class InstallerTests(unittest.TestCase):
         source = checkout / "software-engineering/sample-skill"
         source.mkdir(parents=True)
         catalog_file = checkout / "catalog.json"
-        catalog_file.write_text(json.dumps({"categories": [{"id": "software-engineering",
-                                                             "name": "Software Engineering",
-                                                             "skills": ["sample-skill"]}]}))
+        catalog_file.write_text(json.dumps({
+            "name": "engineering-agent-skills", "version": "0.1.0",
+            "categories": [{"id": "software-engineering", "name": "Software Engineering",
+                            "skills": [{"id": "sample-skill", "version": "0.1.0"}]}],
+        }), encoding="utf-8")
         manifest = ("---\nname: sample-skill\ndescription: >-\n  Review sample changes.\n"
                     "compatibility: Requires Git\nmetadata: {author: 'Example team'}\n"
                     "allowed-tools: Read\n---\n# Instructions\n")
