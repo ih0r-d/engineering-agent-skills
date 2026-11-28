@@ -1,69 +1,143 @@
 {
+  "name": "engineering-agent-skills",
+  "version": "0.1.0",
   "categories": [
     {
       "id": "software-engineering",
       "name": "Software Engineering",
       "skills": [
-        "implement",
-        "review-code",
-        "refactor-code"
+        {
+          "id": "implement",
+          "version": "0.1.0"
+        },
+        {
+          "id": "review-code",
+          "version": "0.1.0"
+        },
+        {
+          "id": "refactor-code",
+          "version": "0.1.0"
+        }
       ]
     },
     {
       "id": "software-architecture",
       "name": "Software Architecture",
       "skills": [
-        "design-system",
-        "review-architecture"
+        {
+          "id": "design-system",
+          "version": "0.1.0"
+        },
+        {
+          "id": "review-architecture",
+          "version": "0.1.0"
+        }
       ]
     },
     {
       "id": "bug-fixing-and-reliability",
       "name": "Bug Fixing and Reliability",
       "skills": [
-        "debug",
-        "analyze-performance",
-        "analyze-incident"
+        {
+          "id": "debug",
+          "version": "0.1.0"
+        },
+        {
+          "id": "analyze-performance",
+          "version": "0.1.0"
+        },
+        {
+          "id": "analyze-incident",
+          "version": "0.1.0"
+        }
       ]
     },
     {
       "id": "testing-and-quality-assurance",
       "name": "Testing and Quality Assurance",
       "skills": [
-        "test-code",
-        "review-security"
+        {
+          "id": "test-code",
+          "version": "0.1.0"
+        },
+        {
+          "id": "review-security",
+          "version": "0.1.0"
+        }
       ]
     },
     {
       "id": "software-delivery",
       "name": "Software Delivery",
       "skills": [
-        "maintain-build",
-        "maintain-containers",
-        "manage-ci-cd",
-        "manage-git",
-        "release-software",
-        "deploy"
+        {
+          "id": "maintain-build",
+          "version": "0.1.0"
+        },
+        {
+          "id": "maintain-containers",
+          "version": "0.1.0"
+        },
+        {
+          "id": "manage-ci-cd",
+          "version": "0.1.0"
+        },
+        {
+          "id": "manage-git",
+          "version": "0.1.0"
+        },
+        {
+          "id": "release-software",
+          "version": "0.1.0"
+        },
+        {
+          "id": "deploy",
+          "version": "0.1.0"
+        }
       ]
     },
     {
       "id": "engineering-productivity",
       "name": "Engineering Productivity",
       "skills": [
-        "clarify-requirements",
-        "write-spec",
-        "plan-work",
-        "write-docs",
-        "handoff"
+        {
+          "id": "clarify-requirements",
+          "version": "0.1.0"
+        },
+        {
+          "id": "write-spec",
+          "version": "0.1.0"
+        },
+        {
+          "id": "plan-work",
+          "version": "0.1.0"
+        },
+        {
+          "id": "write-docs",
+          "version": "0.1.0"
+        },
+        {
+          "id": "handoff",
+          "version": "0.1.0"
+        }
       ]
     },
     {
       "id": "ai-engineering",
       "name": "AI Engineering",
       "skills": [
-        "author-skills",
-        "evaluate-skills",
-        "manage-agent-context"
+        {
+          "id": "author-skills",
+          "version": "0.1.0"
+        },
+        {
+          "id": "evaluate-skills",
+          "version": "0.1.0"
+        },
+        {
+          "id": "manage-agent-context",
+          "version": "0.1.0"
+        }
       ]
     }
   ]

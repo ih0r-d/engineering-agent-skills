@@ -13,11 +13,14 @@ import sys
 import unicodedata
 from collections.abc import Iterator
 from pathlib import Path, PureWindowsPath
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 REPOSITORY = Path(__file__).resolve().parent.parent
 SKILLS = REPOSITORY / "skills"
 CATALOG = REPOSITORY / "catalog.json"
+PRODUCT_NAME = "engineering-agent-skills"
+STABLE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 MARKER = ".engineering-agent-skills.json"
 AGENT_DIRECTORIES = {"codex": Path(".agents/skills"), "claude": Path(".claude/skills")}
 INLINE_LINK = re.compile(r"\]\((?:<([^<>\n]+)>|((?:\\[()]|\([^()\n]*\)|[^\s()])+))(?=[\s)])")
@@ -50,15 +53,8 @@ def discover_skill_locations() -> list[Path]:
 
 
 def catalog_skill_paths(path: Path | None = None) -> dict[str, Path]:
-    path = CATALOG if path is None else path
-    try:
-        catalog = json.loads(path.read_text(encoding="utf-8"))
-        return {skill: SKILLS / category["id"] / skill
-                for category in catalog["categories"] for skill in category["skills"]
-                if isinstance(category.get("id"), str) and valid_name(category["id"])
-                and isinstance(skill, str) and valid_name(skill)}
-    except (OSError, ValueError, KeyError, TypeError) as error:
-        raise SkillError(f"Could not resolve skills from catalog: {error}") from error
+    catalog = read_catalog(path)
+    return {entry["id"]: SKILLS / category / entry["id"] for category, entry in catalog_entries(catalog)}
 
 
 def skill_path(name: str) -> Path:
@@ -80,18 +76,44 @@ def available_skills() -> list[str]:
             if not is_redirect(path) and (path / "SKILL.md").is_file()]
 
 
-def validate_catalog(path: Path, skill_ids: set[str], locations: list[Path] | None = None) -> list[str]:
-    """Check logical category membership against the discovered skill IDs."""
-    try:
-        catalog = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
-        return [f"catalog.json: {error}"]
+def version_parts(value: object) -> tuple[int, int, int]:
+    match = STABLE_VERSION.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        raise ValueError(f"expected a stable MAJOR.MINOR.PATCH version, got {value!r}")
+    major, minor, patch = map(int, match.groups())
+    return major, minor, patch
 
-    if (not isinstance(catalog, dict) or set(catalog) != {"categories"}
-            or not isinstance(catalog["categories"], list) or not catalog["categories"]):
-        return ["catalog.json: expected a nonempty categories list"]
+
+def unique_catalog_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
+def parse_catalog(data: bytes, *, allow_legacy: bool = False) -> dict[str, Any]:
+    """Validate the catalog and normalize older Git snapshots when explicitly allowed."""
+    try:
+        catalog = json.loads(data.decode("utf-8"), object_pairs_hook=unique_catalog_keys)
+    except ValueError as error:
+        raise SkillError(f"catalog.json: {error}") from error
+
+    if not isinstance(catalog, dict) or not isinstance(catalog.get("categories"), list) or not catalog["categories"]:
+        raise SkillError("catalog.json: expected a nonempty categories list")
 
     issues = []
+    legacy = allow_legacy and set(catalog) == {"categories"}
+    if not legacy:
+        if set(catalog) != {"name", "version", "categories"}:
+            issues.append("catalog.json: expected exactly name, version, and categories")
+        if catalog.get("name") != PRODUCT_NAME:
+            issues.append(f"catalog.json: product name must be {PRODUCT_NAME!r}")
+        try:
+            version_parts(catalog.get("version"))
+        except ValueError as error:
+            issues.append(f"catalog.json: product version: {error}")
     categories: set[str] = set()
     listed: set[str] = set()
     for index, category in enumerate(catalog["categories"], start=1):
@@ -105,19 +127,61 @@ def validate_catalog(path: Path, skill_ids: set[str], locations: list[Path] | No
         if category_id in categories:
             issues.append(f"catalog.json: duplicate category ID {category_id!r}")
         categories.add(category_id)
-        for skill_id in category["skills"]:
+        for entry in category["skills"]:
+            if not legacy and (not isinstance(entry, dict) or set(entry) != {"id", "version"}):
+                issues.append(f"catalog.json: expected a skill object with id and version in {category_id!r}")
+                continue
+            skill_id = entry if legacy else entry["id"]
             if not isinstance(skill_id, str) or not valid_name(skill_id):
                 issues.append(f"catalog.json: invalid skill ID {skill_id!r} in {category_id!r}")
                 continue
             if skill_id in listed:
                 issues.append(f"catalog.json: duplicate skill {skill_id!r}")
             listed.add(skill_id)
+            if not legacy:
+                try:
+                    version_parts(entry["version"])
+                except ValueError as error:
+                    issues.append(f"catalog.json: skill {skill_id!r} version: {error}")
 
-    issues.extend(f"catalog.json: unknown skill {name!r}" for name in sorted(listed - skill_ids))
+    if issues:
+        raise SkillError("\n".join(issues))
+    if legacy:
+        for category in catalog["categories"]:
+            category["skills"] = [{"id": name, "version": None} for name in category["skills"]]
+        catalog["version"] = None
+    return catalog
+
+
+def read_catalog(path: Path | None = None) -> dict[str, Any]:
+    return parse_catalog((CATALOG if path is None else path).read_bytes())
+
+
+def catalog_entries(catalog: dict[str, Any]) -> Iterator[tuple[str, dict[str, Any]]]:
+    for category in catalog["categories"]:
+        for entry in category["skills"]:
+            yield category["id"], entry
+
+
+def validate_catalog(path: Path, skill_ids: set[str], locations: list[Path] | None = None) -> list[str]:
+    """Check logical category membership against the discovered skill IDs."""
+    try:
+        catalog = read_catalog(path)
+    except SkillError as error:
+        return str(error).splitlines()
+    except OSError as error:
+        return [f"catalog.json: {error}"]
+    return catalog_layout_issues(catalog, skill_ids, locations)
+
+
+def catalog_layout_issues(
+    catalog: dict[str, Any], skill_ids: set[str], locations: list[Path] | None = None,
+) -> list[str]:
+    expected = {entry["id"]: SKILLS / category / entry["id"] for category, entry in catalog_entries(catalog)}
+    listed = set(expected)
+    issues = [f"catalog.json: unknown skill {name!r}" for name in sorted(listed - skill_ids)]
     issues.extend(f"catalog.json: missing skill {name!r}" for name in sorted(skill_ids - listed))
     if locations is not None:
-        expected = {skill: SKILLS / category["id"] / skill
-                    for category in catalog["categories"] for skill in category["skills"]}
         category_ids = {category["id"] for category in catalog["categories"]}
         if SKILLS.is_dir():
             actual_categories = {entry.name for entry in SKILLS.iterdir() if entry.is_dir() or entry.is_symlink()}
@@ -433,7 +497,7 @@ def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="List available skills")
-    commands.add_parser("validate", help="Validate skills, local reference links, and catalog membership")
+    commands.add_parser("validate", help="Validate skills, reference links, catalog membership, and versions")
     for command in ("install", "uninstall"):
         sub = commands.add_parser(command, help=f"{command.title()} selected skills")
         sub.add_argument("--agent", choices=[*AGENT_DIRECTORIES, "all"], required=True)
@@ -454,10 +518,10 @@ def main() -> int:
         if args.command == "list":
             print("\n".join(available_skills()))
         elif args.command == "validate":
-            directories = skill_directories()
-            issues = [issue for directory in directories for issue in validate_skill(directory)]
-            locations = discover_skill_locations()
-            issues.extend(validate_catalog(CATALOG, {directory.name for directory in directories}, locations))
+            catalog = read_catalog()
+            directories = sorted(discover_skill_locations())
+            issues = catalog_layout_issues(catalog, {directory.name for directory in directories}, directories)
+            issues.extend(issue for directory in directories for issue in validate_skill(directory))
             if not directories:
                 issues.append("No skill directories found")
             if issues:

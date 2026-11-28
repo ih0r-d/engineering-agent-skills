@@ -6,21 +6,17 @@ import json
 from pathlib import Path
 from typing import Any
 
+import skills
+
 ROOT = Path(__file__).resolve().parent.parent
 CASE_DIR = ROOT / "evals" / "cases"
 FIXTURES = ROOT / "evals" / "fixtures"
 FIELDS = {"id", "skill", "fixture", "prompt", "expected", "avoid_skills"}
 
 
-def catalog_skills() -> set[str]:
-    catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
-    return {skill for category in catalog["categories"] for skill in category["skills"]}
-
-
 def catalog_case_paths() -> dict[str, Path]:
-    catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
-    return {skill: CASE_DIR / category["id"] / f"{skill}.json"
-            for category in catalog["categories"] for skill in category["skills"]}
+    return {entry["id"]: CASE_DIR / category / f"{entry['id']}.json"
+            for category, entry in skills.catalog_entries(skills.read_catalog())}
 
 
 def load_cases(skill: str | None = None) -> list[dict[str, Any]]:
@@ -61,9 +57,9 @@ def relevant_cases(skill: str) -> list[dict[str, Any]]:
 
 
 def validate_cases(skills: set[str] | None = None) -> list[str]:
-    skills = catalog_skills() if skills is None else skills
     issues: list[str] = []
     skill_files = catalog_case_paths()
+    skills = set(skill_files) if skills is None else skills
     expected_files = {path.relative_to(CASE_DIR).as_posix() for path in skill_files.values()} | {"unrelated.json"}
     if not CASE_DIR.is_dir():
         return ["evals/cases: missing case directory"]

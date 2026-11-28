@@ -32,6 +32,8 @@ flowchart LR
 
 <!-- BEGIN GENERATED SKILL CATALOG -->
 
+**Development version:** `0.1.0`
+
 **Inventory:** 24 skills · 7 categories · 83 references · 7 assets · 1 script · 148 evaluation cases.
 
 | Category | Skills |
