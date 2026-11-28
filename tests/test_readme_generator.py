@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import sys
 import tempfile
@@ -11,10 +10,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("generate_readme", ROOT / ".scripts/generate_readme.py")
-assert SPEC and SPEC.loader
-generator = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(generator)
+sys.path.insert(0, str(ROOT / "tooling"))
+
+import generate_readme as generator
 
 
 class ReadmeGeneratorTests(unittest.TestCase):

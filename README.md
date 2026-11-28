@@ -32,8 +32,8 @@ From a terminal in the project where you want to use a skill:
 
 ```bash
 git clone https://github.com/ih0r-d/engineering-agent-skills.git /tmp/engineering-agent-skills
-python3 /tmp/engineering-agent-skills/.scripts/skills.py list
-python3 /tmp/engineering-agent-skills/.scripts/skills.py install \
+python3 /tmp/engineering-agent-skills/tooling/skills.py list
+python3 /tmp/engineering-agent-skills/tooling/skills.py install \
   --agent codex \
   --target "$PWD" \
   --skill review-code \
@@ -79,11 +79,11 @@ To update an installation, use the same installer that created it. A symlink fol
 
 ```bash
 # Install for a user account (omit --target for user scope)
-python3 /tmp/engineering-agent-skills/.scripts/skills.py install \
+python3 /tmp/engineering-agent-skills/tooling/skills.py install \
   --agent codex --scope user --skill review-code --dry-run
 
 # Remove a project installation after reviewing the preview
-python3 /tmp/engineering-agent-skills/.scripts/skills.py uninstall \
+python3 /tmp/engineering-agent-skills/tooling/skills.py uninstall \
   --agent codex --target "$PWD" --skill review-code --dry-run
 ```
 
@@ -97,10 +97,10 @@ For a repository-pinned toolkit revision, add it as a submodule in the consuming
 git submodule add \
   https://github.com/ih0r-d/engineering-agent-skills.git \
   .tooling/engineering-agent-skills
-./.tooling/engineering-agent-skills/.scripts/install.sh \
+python3 .tooling/engineering-agent-skills/tooling/skills.py install \
   --agent all \
   --target "$PWD" \
-  --skill review-code,documentation-quality \
+  --skill review-code,write-docs \
   --dry-run
 ```
 
@@ -259,7 +259,7 @@ Each skill is a self-contained package; references, scripts, and assets are opti
 | `docs/` | Architecture, compatibility, authoring, audit, and evaluation guidance |
 | `templates/` | Adaptable skill and project-instruction examples |
 | `tests/` | Offline regression and specification tests |
-| `.scripts/` | Installer, validators, documentation generator, and maintainer checks |
+| `tooling/` | Installer, validators, documentation generator, and maintainer checks |
 | `scripts/` | Historical compatibility entrypoints |
 | `.github/workflows/` | GitHub Actions validation workflow |
 | `Taskfile.yml` | Local validation and documentation tasks |

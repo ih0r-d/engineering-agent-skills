@@ -11,13 +11,13 @@ tasks:
   validate:
     desc: Validate catalog membership, skill resources, and the Agent Skills specification
     cmds:
-      - python3 -B .scripts/skills.py validate
+      - python3 -B tooling/skills.py validate
       - task: validate:spec
 
   validate:spec:
     desc: Validate YAML and run the pinned Agent Skills checks and tests
     cmds:
-      - bash .scripts/check.sh spec
+      - bash tooling/check.sh spec
 
   test:
     desc: Run all offline tests
@@ -32,28 +32,28 @@ tasks:
   eval:plan:
     desc: List pilot scenarios and prompts for manual comparisons
     cmds:
-      - python3 -B .scripts/eval_pilot.py {{.CLI_ARGS}}
+      - python3 -B tooling/eval_pilot.py {{.CLI_ARGS}}
 
   quality:
     desc: Run static analysis and security checks
     cmds:
       - task: syntax:check
-      - bash .scripts/check.sh quality
+      - bash tooling/check.sh quality
 
   syntax:check:
-    desc: Check wrapper and fixture shell syntax
+    desc: Check tooling, compatibility wrappers, and fixture shell syntax
     cmds:
-      - bash .scripts/check.sh syntax
+      - bash tooling/check.sh syntax
 
   docs:check:
     desc: Check generated README catalog, local Markdown links, and anchors
     cmds:
-      - bash .scripts/check.sh docs
+      - bash tooling/check.sh docs
 
   docs:generate:
     desc: Regenerate the README skill catalog from catalog.json and skill metadata
     cmds:
-      - uv run --project .scripts/spec --locked --no-python-downloads python .scripts/generate_readme.py
+      - uv run --project tooling/spec --locked --no-python-downloads python -B tooling/generate_readme.py
 
   ci:
     desc: Run all required quality gates

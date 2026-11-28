@@ -4,7 +4,7 @@
 
 ## Offline validation
 
-Run `task eval:check` to validate the case schema, catalog coverage, routing expectations, and fixture paths. The same task checks fixture behavior and exercises the deterministic pilot graders with known source. The Java grader check runs when a local Java 11+ JDK is available. [Evaluation cases and fixtures](cases/) · [Deterministic pilot graders](../.scripts/eval_pilot.py)
+Run `task eval:check` to validate the case schema, catalog coverage, routing expectations, and fixture paths. The same task checks fixture behavior and exercises the deterministic pilot graders with known source. The Java grader check runs when a local Java 11+ JDK is available. [Evaluation cases and fixtures](cases/) · [Deterministic pilot graders](../tooling/eval_pilot.py)
 
 These checks establish fixture ground truth and package consistency. Claims about skill selection, reference use, authorization adherence, or engineering outcomes require observations from an actual agent session. Evaluation commands work offline and have no credential or model requirements.
 
@@ -33,10 +33,10 @@ task eval:plan -- --scenario java-feature --details
 For an A/B comparison, use independently authenticated agent sessions under your control. Create two disposable projects from the same fixture and use the same prompt, project instructions, client, model, tools, and permissions. Keep evaluation criteria and graders outside the agent workspaces.
 
 - **A** uses the project without the toolkit.
-- **B** uses the project with the complete catalog installed. From the toolkit checkout, run `python3 -B .scripts/skills.py install --agent codex --target /path/to/disposable-b --all --mode copy`. Use the installer option appropriate for the chosen client.
+- **B** uses the project with the complete catalog installed. From the toolkit checkout, run `python3 -B tooling/skills.py install --agent codex --target /path/to/disposable-b --all --mode copy`. Use the installer option appropriate for the chosen client.
 - Check for unrelated skills, plugins, hooks, and inherited instructions in both sessions. Record any differences that make the comparison inconclusive.
 - Grade each outcome independently and record it in the table above. Treat a single pair as a smoke test.
 
-The Java and Python graders in [eval_pilot.py](../.scripts/eval_pilot.py) accept an isolated command executor supplied by the caller. Run candidate code only in a disposable test environment without network or credentials. The automated checks use known fixture and test sources.
+The Java and Python graders in [eval_pilot.py](../tooling/eval_pilot.py) accept an isolated command executor supplied by the caller. Run candidate code only in a disposable test environment without network or credentials. The automated checks use known fixture and test sources.
 
 Keep private observations outside the repository. Any legacy local artifacts under `.eval-results/` remain ignored by Git.

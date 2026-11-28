@@ -29,11 +29,11 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Validate catalog
-        run: python3 -B .scripts/skills.py validate
+        run: python3 -B tooling/skills.py validate
       - name: Run offline tests
         run: python3 -B -m unittest discover -s tests -v
       - name: Check shell wrapper syntax
-        run: bash .scripts/check.sh syntax
+        run: bash tooling/check.sh syntax
 
   static-checks:
     permissions:
@@ -54,7 +54,7 @@ jobs:
           enable-cache: false
 
       - name: Validate the Agent Skills specification and repository YAML
-        run: bash .scripts/check.sh spec
+        run: bash tooling/check.sh spec
 
       - name: Install checksum-verified analyzers
         working-directory: ${{ runner.temp }}
@@ -80,7 +80,7 @@ jobs:
             https://github.com/lycheeverse/lychee/releases/download/lychee-v0.24.2/lychee-x86_64-unknown-linux-gnu.tar.gz \
             1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
       - name: Check shell wrappers and GitHub Actions
-        run: PATH="$RUNNER_TEMP/quality-bin:$PATH" bash .scripts/check.sh quality
+        run: PATH="$RUNNER_TEMP/quality-bin:$PATH" bash tooling/check.sh quality
 
       - name: Check local Markdown links and anchors
-        run: PATH="$RUNNER_TEMP/quality-bin:$PATH" bash .scripts/check.sh docs
+        run: PATH="$RUNNER_TEMP/quality-bin:$PATH" bash tooling/check.sh docs

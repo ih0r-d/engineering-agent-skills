@@ -28,7 +28,7 @@ For workflows with multiple modes, state which mode allows edits and what requir
 - An asset is justified when a reusable template or data file improves a recurring deliverable. Keep it focused, adapt it to the consuming project's conventions, and identify in `SKILL.md` when to use it. Do not add decorative or duplicate templates.
 - Link each script or asset by a portable relative path and load or run it only for its stated task. Keep essential safety constraints in `SKILL.md`; do not force agents to inspect every resource.
 - Skills describe procedures, references hold technical knowledge, scripts perform deterministic operations, and assets provide reusable deliverables. Hooks are separate event-driven callers. Scripts may be designed for future hook invocation, but a skill package must not install hooks, edit client configuration, or change global Git settings automatically.
-- Repository maintenance tools belong in `.scripts/`, not inside portable skill packages. Bundled scripts and assets must work when the owning skill is installed alone.
+- Repository maintenance tools belong in `tooling/`, not inside portable skill packages. Bundled scripts and assets must work when the owning skill is installed alone.
 
 ## Workflow and resources
 

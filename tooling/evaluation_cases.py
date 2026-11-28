@@ -24,10 +24,8 @@ def catalog_case_paths() -> dict[str, Path]:
 
 
 def load_cases(skill: str | None = None) -> list[dict[str, Any]]:
-    """Load all cases, one skill's cases, or unrelated cases in stable order."""
+    """Load all cases or one skill's cases in stable order."""
     if skill is not None:
-        if skill not in catalog_skills():
-            raise ValueError(f"Unknown evaluation skill {skill!r}")
         path = catalog_case_paths().get(skill)
         if path is None:
             raise ValueError(f"Unknown evaluation skill {skill!r}")
@@ -36,16 +34,7 @@ def load_cases(skill: str | None = None) -> list[dict[str, Any]]:
         paths = [path]
     else:
         paths = sorted(CASE_DIR.rglob("*.json"))
-    cases: list[dict[str, Any]] = []
-    for path in paths:
-        try:
-            values = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as error:
-            raise ValueError(f"{path.relative_to(ROOT)}: invalid JSON: {error}") from error
-        if not isinstance(values, list):
-            raise ValueError(f"{path.relative_to(ROOT)}: expected a JSON array")
-        cases.extend(values)
-    return cases
+    return [case for path in paths for case in _load_file(path)]
 
 
 def load_unrelated_cases() -> list[dict[str, Any]]:

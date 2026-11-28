@@ -1,30 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+cd -- "$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+runner=(uv run --project tooling/spec --locked --no-python-downloads)
+
 case "${1:-}" in
   syntax)
-    for script in .scripts/*.sh scripts/*.sh; do
+    for script in tooling/*.sh scripts/*.sh; do
       bash -n "$script"
     done
     sh -n evals/fixtures/shell/print-path.sh
     ;;
   spec)
-    runner=(uv run --project .scripts/spec --locked --no-python-downloads)
-    "${runner[@]}" python -B .scripts/validate_yaml.py --spec
+    "${runner[@]}" python -B tooling/validate_yaml.py --spec
     "${runner[@]}" python -B -m unittest discover -s tests/specification -v
     ;;
   quality)
-    shellcheck .scripts/*.sh scripts/*.sh
+    shellcheck tooling/*.sh scripts/*.sh
     actionlint
     zizmor --offline --collect=all .
     ;;
   docs)
-    uv run --project .scripts/spec --locked --no-python-downloads python .scripts/generate_readme.py --check
+    "${runner[@]}" python -B tooling/generate_readme.py --check
     lychee --offline --include-fragments --no-progress \
       './*.md' './docs/**/*.md' './skills/**/*.md' './evals/**/*.md' './templates/**/*.md'
     ;;
   *)
-    printf 'Usage: bash .scripts/check.sh {syntax|spec|quality|docs}\n' >&2
+    printf 'Usage: bash tooling/check.sh {syntax|spec|quality|docs}\n' >&2
     exit 2
     ;;
 esac

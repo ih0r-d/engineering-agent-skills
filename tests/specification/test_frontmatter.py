@@ -6,13 +6,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import chdir, redirect_stderr, redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tooling"))
 
 import validate_yaml
 
@@ -43,21 +43,22 @@ allowed-tools: Bash(git:*) Read""")
                                 encoding="utf-8")
             previous = Path("old.yaml")
             replacement = Path("new.yaml")
-            (Path(directory) / replacement).write_text("invalid: [\n", encoding="utf-8")
+            replacement_file = Path(directory) / replacement
+            replacement_file.write_text("invalid: [\n", encoding="utf-8")
             listing = subprocess.CompletedProcess([], 0, b"\0".join(map(os.fsencode, (previous, replacement))))
             errors = io.StringIO()
             with (
-                chdir(directory),
                 patch.object(validate_yaml.skills, "REPOSITORY", Path(directory)),
                 patch.object(validate_yaml.skills, "skill_directories", return_value=[manifest.parent]),
-                patch.object(validate_yaml.subprocess, "run", return_value=listing),
+                patch.object(validate_yaml.subprocess, "run", return_value=listing) as git,
                 patch.object(validate_yaml.sys, "argv", ["validate_yaml.py", "--spec"]),
                 redirect_stderr(errors),
                 redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(1, validate_yaml.main())
-                replacement.write_text("valid: true\n", encoding="utf-8")
+                replacement_file.write_text("valid: true\n", encoding="utf-8")
                 self.assertEqual(0, validate_yaml.main())
+            self.assertEqual(Path(directory), git.call_args.kwargs["cwd"])
             self.assertIn("FAIL: " + str(replacement), errors.getvalue())
             self.assertNotIn(str(previous), errors.getvalue())
 
