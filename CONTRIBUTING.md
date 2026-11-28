@@ -12,7 +12,9 @@ We stand for Ukrainian sovereignty, territorial integrity, freedom, and human ri
 
 ## Change a skill
 
-Follow the canonical authoring guidance for activation, portable resources, and verification. Register skill IDs in the catalog and regenerate the README when catalog metadata or inventory changes. Match routing cases to the changed skill's actual responsibilities. [Skill Authoring Standard](docs/skill-authoring.md) · [Repository architecture](docs/architecture.md)
+Follow the canonical authoring guidance for activation, portable resources, and verification. Register skill IDs in the catalog and regenerate the README when catalog membership, inventory, or the toolkit version changes. Match routing cases to the changed skill's actual responsibilities. [Skill Authoring Standard](docs/skill-authoring.md) · [Repository architecture](docs/architecture.md)
+
+Review package changes with `task version:diff -- --base REV`. Choose version increments explicitly. When preparing a release, check the applicable toolkit and skill release baselines. [Versioning policy and commands](docs/versioning.md)
 
 ## Verify changes
 
@@ -24,6 +26,7 @@ Use the focused tasks during development.
 task validate
 task test
 task eval:check
+task version:check
 task syntax:check
 task quality
 task docs:generate

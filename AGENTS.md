@@ -7,6 +7,7 @@ These instructions govern toolkit maintenance, including in submodule checkouts.
 - Write skills, code, comments, documentation, and commit messages in English.
 - Use `skills/<category-id>/<skill-id>/SKILL.md` and register stable IDs in `catalog.json`. Keep each skill self-contained and pass the specification gate. [Skill Authoring Standard](docs/skill-authoring.md) · [Skill template](templates/SKILL.md)
 - State review, edit, and verification boundaries. Load only relevant references, verify tool signals against behavior, and prefer the smallest supported change.
+- Keep toolkit and skill versions in `catalog.json`. Apply only explicit increments and use explicitly selected baselines for released-version checks. [Versioning policy](docs/versioning.md)
 
 ## Maintain installation and verification
 
