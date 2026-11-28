@@ -17,21 +17,20 @@ import generate_readme as generator
 
 class ReadmeGeneratorTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.catalog = {"categories": [{"id": "software-engineering", "name": "Software Engineering",
+        self.catalog = {"categories": [{"id": "software-engineering", "name": "Software | Engineering",
                                          "skills": ["sample-skill"]}]}
-        self.descriptions = {"sample-skill": "Review API | compatibility and behavior."}
         self.inventory = {"skills": 1, "categories": 1, "references": 2, "assets": 1, "scripts": 0,
                           "evaluation_cases": 3}
 
     def test_catalog_render_is_deterministic_and_escapes_table_delimiters(self) -> None:
-        result = generator.render_catalog(self.catalog, self.descriptions, self.inventory)
-        self.assertEqual(result, generator.render_catalog(self.catalog, self.descriptions, self.inventory))
+        result = generator.render_catalog(self.catalog, self.inventory)
+        self.assertEqual(result, generator.render_catalog(self.catalog, self.inventory))
         self.assertIn("[`sample-skill`](skills/software-engineering/sample-skill/SKILL.md)", result)
-        self.assertIn("Review API \\| compatibility", result)
+        self.assertIn("Software \\| Engineering", result)
 
     def test_replacement_is_idempotent_and_preserves_handwritten_sections(self) -> None:
         original = f"# Project\n\n{generator.BEGIN}\n\nold\n\n{generator.END}\n\n## Manual section\n"
-        generated = generator.render_catalog(self.catalog, self.descriptions, self.inventory)
+        generated = generator.render_catalog(self.catalog, self.inventory)
         updated = generator.replace_generated_section(original, generated)
         self.assertEqual(updated, generator.replace_generated_section(updated, generated))
         self.assertIn("## Manual section", updated)
@@ -48,7 +47,7 @@ class ReadmeGeneratorTests(unittest.TestCase):
             readme = Path(temporary) / "README.md"
             original = f"{generator.BEGIN}\nold\n{generator.END}\n"
             readme.write_text(original, encoding="utf-8")
-            catalog_content = (self.catalog, self.descriptions, self.inventory)
+            catalog_content = (self.catalog, self.inventory)
             with patch.object(generator, "README", readme), \
                     patch.object(generator, "load_catalog_content", return_value=catalog_content), \
                     patch.object(sys, "argv", ["generate_readme.py", "--check"]):
@@ -60,7 +59,7 @@ class ReadmeGeneratorTests(unittest.TestCase):
             readme = Path(temporary) / "README.md"
             original = f"# Intro\n\n{generator.BEGIN}\nold\n{generator.END}\n\n## Notes\n"
             readme.write_text(original, encoding="utf-8")
-            catalog_content = (self.catalog, self.descriptions, self.inventory)
+            catalog_content = (self.catalog, self.inventory)
             with patch.object(generator, "README", readme), \
                     patch.object(generator, "load_catalog_content", return_value=catalog_content), \
                     patch.object(sys, "argv", ["generate_readme.py"]):
@@ -76,10 +75,14 @@ class ReadmeGeneratorTests(unittest.TestCase):
         block = readme.split(generator.BEGIN, 1)[1].split(generator.END, 1)[0]
         skill_ids = [skill for category in catalog["categories"] for skill in category["skills"]]
         self.assertEqual(len(skill_ids), len(set(skill_ids)))
-        for category in catalog["categories"]:
-            self.assertIn(f"### {category['name']}", block)
+        table_rows = [line for line in block.splitlines() if line.startswith("| ")][2:]
+        self.assertEqual(len(catalog["categories"]), len(table_rows))
+        for category, row in zip(catalog["categories"], table_rows):
+            self.assertTrue(row.startswith(f"| {category['name']} | "))
             for skill in category["skills"]:
-                self.assertEqual(1, block.count(f"[`{skill}`](skills/{category['id']}/{skill}/SKILL.md)"))
+                link = f"[`{skill}`](skills/{category['id']}/{skill}/SKILL.md)"
+                self.assertIn(link, row)
+                self.assertEqual(1, block.count(link))
 
 
 if __name__ == "__main__":

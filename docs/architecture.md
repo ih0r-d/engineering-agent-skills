@@ -28,6 +28,8 @@ Keep consumer instructions, project policy, and verification commands with the c
 
 ## Extension points for releases
 
+This repository is the canonical source for skill packages, validation, versioning, and future release artifacts. The planned `engineering-agent-marketplace` repository will handle native installation and distribution of those artifacts.
+
 - Use the source revision and `catalog.json` to identify a repository release. If independent skill versions are needed later, associate them with stable skill IDs so category moves can preserve package identity.
 - Detect changes by comparing catalog membership and the complete skill package trees between revisions. Include additions, removals, moves, nested resources, and executable bit changes.
 - Build future artifacts from self-contained skill directories. A release manifest can record the source revision, skill IDs, artifact names, and content digests. Verify integrity and exercise installation from staged artifacts before publication.

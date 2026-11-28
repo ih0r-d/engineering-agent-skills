@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import evaluation_cases
+import skills
 
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
@@ -21,7 +22,7 @@ def markdown_cell(value: str) -> str:
     return value.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").strip()
 
 
-def render_catalog(catalog: dict[str, Any], descriptions: dict[str, str], inventory: dict[str, int]) -> str:
+def render_catalog(catalog: dict[str, Any], inventory: dict[str, int]) -> str:
     script_label = "script" if inventory["scripts"] == 1 else "scripts"
     lines = [
         f"**Inventory:** {inventory['skills']} skills · {inventory['categories']} categories · "
@@ -29,15 +30,13 @@ def render_catalog(catalog: dict[str, Any], descriptions: dict[str, str], invent
         f"{inventory['scripts']} {script_label} · "
         f"{inventory['evaluation_cases']} evaluation cases.",
         "",
+        "| Category | Skills |",
+        "| --- | --- |",
     ]
     for category in catalog["categories"]:
-        lines.extend((f"### {category['name']}", "", "| Skill | Purpose |", "| --- | --- |"))
-        for skill in category["skills"]:
-            description = markdown_cell(descriptions[skill])
-            target = f"skills/{category['id']}/{skill}/SKILL.md"
-            lines.append(f"| [`{skill}`]({target}) | {description} |")
-        lines.append("")
-    return "\n".join(lines).rstrip()
+        links = [f"[`{skill}`](skills/{category['id']}/{skill}/SKILL.md)" for skill in category["skills"]]
+        lines.append(f"| {markdown_cell(category['name'])} | {' · '.join(links)} |")
+    return "\n".join(lines)
 
 
 def replace_generated_section(readme: str, generated: str) -> str:
@@ -50,15 +49,11 @@ def replace_generated_section(readme: str, generated: str) -> str:
     return readme[:start] + "\n\n" + generated + "\n\n" + readme[end:]
 
 
-def load_catalog_content() -> tuple[dict[str, Any], dict[str, str], dict[str, int]]:
+def load_catalog_content() -> tuple[dict[str, Any], dict[str, int]]:
+    import validate_yaml
+
     try:
         catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
-        if not isinstance(catalog, dict) or not isinstance(catalog.get("categories"), list):
-            raise ValueError("catalog.json must contain a categories list")
-        import skills
-        import validate_yaml
-        skill_fields = validate_yaml.skill_fields
-
         locations = skills.discover_skill_locations()
         issues = skills.validate_catalog(
             ROOT / "catalog.json", {location.name for location in locations}, locations,
@@ -66,40 +61,32 @@ def load_catalog_content() -> tuple[dict[str, Any], dict[str, str], dict[str, in
         if issues:
             raise ValueError("catalog validation failed: " + "; ".join(issues))
 
-        descriptions: dict[str, str] = {}
-        for category in catalog["categories"]:
-            category_id = category["id"]
-            for skill in category["skills"]:
-                manifest = ROOT / "skills" / category_id / skill / "SKILL.md"
-                try:
-                    fields = skill_fields(manifest.read_text(encoding="utf-8"))
-                except (OSError, skills.SkillError, validate_yaml.yaml.YAMLError, ValueError) as error:
-                    raise ValueError(f"{manifest}: cannot parse skill metadata: {error}") from error
-                if fields.get("name") != skill:
-                    raise ValueError(f"{manifest}: frontmatter name does not match catalog ID {skill!r}")
-                description = fields.get("description")
-                if not isinstance(description, str) or not description.strip():
-                    raise ValueError(f"{manifest}: description must be a non-empty YAML string")
-                descriptions[skill] = description
-
-        package = skills.skill_directories()
+        for directory in sorted(locations):
+            manifest = directory / "SKILL.md"
+            try:
+                fields = validate_yaml.skill_fields(manifest.read_text(encoding="utf-8"))
+            except (OSError, skills.SkillError, validate_yaml.yaml.YAMLError, ValueError) as error:
+                raise ValueError(f"{manifest}: cannot parse skill metadata: {error}") from error
+            if fields.get("name") != directory.name:
+                raise ValueError(f"{manifest}: frontmatter name does not match catalog ID {directory.name!r}")
+            description = fields.get("description")
+            if not isinstance(description, str) or not description.strip():
+                raise ValueError(f"{manifest}: description must be a non-empty YAML string")
 
         def resource_count(kind: str) -> int:
             return sum(1 for directory in (ROOT / "skills").glob(f"*/*/{kind}")
                        for path in directory.rglob("*") if path.is_file())
 
         inventory = {
-            "skills": len(package),
+            "skills": len(locations),
             "categories": len(catalog["categories"]),
             "references": resource_count("references"),
             "assets": resource_count("assets"),
             "scripts": resource_count("scripts"),
             "evaluation_cases": len(evaluation_cases.load_cases()),
         }
-        if len(descriptions) != inventory["skills"]:
-            raise ValueError("Catalog skill IDs are not globally unique or metadata is incomplete")
-        return catalog, descriptions, inventory
-    except (OSError, KeyError, TypeError, json.JSONDecodeError, ValueError) as error:
+        return catalog, inventory
+    except (OSError, KeyError, TypeError, skills.SkillError, ValueError) as error:
         raise ValueError(f"cannot generate catalog from repository metadata: {error}") from error
 
 
@@ -108,8 +95,8 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="check freshness without modifying README.md")
     args = parser.parse_args()
     try:
-        catalog, descriptions, inventory = load_catalog_content()
-        generated = render_catalog(catalog, descriptions, inventory)
+        catalog, inventory = load_catalog_content()
+        generated = render_catalog(catalog, inventory)
         current = README.read_text(encoding="utf-8")
         updated = replace_generated_section(current, generated)
     except (OSError, ValueError) as error:
@@ -118,7 +105,7 @@ def main() -> int:
 
     if args.check:
         if updated != current:
-            print("STALE: README skill catalog differs from catalog.json or SKILL.md metadata; run `task docs:generate`.",
+            print("STALE: README skill catalog or inventory differs from the repository; run `task docs:generate`.",
                   file=sys.stderr)
             return 1
         print("PASS: generated README skill catalog is current")

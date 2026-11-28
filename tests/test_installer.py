@@ -43,9 +43,10 @@ class InstallerTests(unittest.TestCase):
         completed = run_cli("validate")
         self.assertEqual(0, completed.returncode, completed.stderr)
 
-    def test_readme_installer_examples_use_the_current_cli(self) -> None:
-        readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\\\n", " ")
-        examples = re.findall(r"^python3 (\S+/skills\.py) (.+)$", readme, re.MULTILINE)
+    def test_compatibility_guide_installer_examples_use_the_current_cli(self) -> None:
+        guide = (ROOT / "docs/compatibility.md").read_text(encoding="utf-8").replace("\\\n", " ")
+        installer = guide.split("## Python installer\n", 1)[1].split("## Migrating to v2\n", 1)[0]
+        examples = re.findall(r"^python3 (\S+/skills\.py) (.+)$", installer, re.MULTILINE)
         self.assertEqual(5, len(examples))
         home = self.project.parent / "home"
         home.mkdir()
