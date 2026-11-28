@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -15,11 +17,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / ".scripts"))
+sys.path.insert(0, str(ROOT / "tooling"))
 
 import skills
 
-COMMAND = [sys.executable, str(ROOT / ".scripts/skills.py")]
+COMMAND = [sys.executable, str(ROOT / "tooling/skills.py")]
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -40,6 +42,28 @@ class InstallerTests(unittest.TestCase):
     def test_skill_validation(self) -> None:
         completed = run_cli("validate")
         self.assertEqual(0, completed.returncode, completed.stderr)
+
+    def test_readme_installer_examples_use_the_current_cli(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8").replace("\\\n", " ")
+        examples = re.findall(r"^python3 (\S+/skills\.py) (.+)$", readme, re.MULTILINE)
+        self.assertEqual(5, len(examples))
+        home = self.project.parent / "home"
+        home.mkdir()
+        for script, example in examples:
+            with self.subTest(example=example):
+                script = script.removeprefix("/tmp/engineering-agent-skills/")
+                script = script.removeprefix(".tooling/engineering-agent-skills/")
+                self.assertEqual("tooling/skills.py", script)
+                args = [part if part != "$PWD" else str(self.project) for part in shlex.split(example)]
+                if args[0] != "list":
+                    self.assertIn("--dry-run", args)
+                result = subprocess.run(
+                    COMMAND + args, cwd=self.project, env={**os.environ, "HOME": str(home)},
+                    capture_output=True, text=True, check=False, timeout=10,
+                )
+                self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual([], list(self.project.iterdir()))
+        self.assertEqual([], list(home.iterdir()))
 
     def test_each_skill_installs_alone_with_complete_resources_in_both_modes(self) -> None:
         for name in skills.available_skills():
@@ -156,20 +180,21 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(os.path.lexists(self.target))
 
     def test_legacy_python_entrypoint_matches_current_cli(self) -> None:
-        legacy = [sys.executable, str(ROOT / "scripts/skills.py")]
         for args, status in (
             (("list",), 0),
             (("install", *self.args("--mode", "copy", "--dry-run")), 0),
             (("uninstall", *self.args("--dry-run")), 0),
             (("install", "--agent", "codex"), 2),
         ):
-            with self.subTest(args=args):
-                current = run_cli(*args)
-                result = subprocess.run(legacy + list(args), cwd=self.project, capture_output=True,
-                                        text=True, check=False, timeout=10)
-                self.assertEqual(status, current.returncode)
-                self.assertEqual((current.returncode, current.stdout, current.stderr),
-                                 (result.returncode, result.stdout, result.stderr))
+            current = run_cli(*args)
+            self.assertEqual(status, current.returncode)
+            for directory in (".scripts", "scripts"):
+                with self.subTest(directory=directory, args=args):
+                    command = [sys.executable, str(ROOT / directory / "skills.py"), *args]
+                    result = subprocess.run(command, cwd=self.project, capture_output=True,
+                                            text=True, check=False, timeout=10)
+                    self.assertEqual((current.returncode, current.stdout, current.stderr),
+                                     (result.returncode, result.stdout, result.stderr))
         self.assertFalse((self.project / ".agents").exists())
 
     def test_legacy_symlink_migration_dry_run_leaves_link_untouched(self) -> None:
@@ -417,9 +442,9 @@ class InstallerTests(unittest.TestCase):
         targets = (".agents/skills/review-code", ".claude/skills/review-code")
         shutil.copytree(skills.skill_path("review-code"), self.project / skill_path)
         shutil.copy2(ROOT / "catalog.json", checkout / "catalog.json")
-        installer = checkout / ".scripts/skills.py"
+        installer = checkout / "tooling/skills.py"
         installer.parent.mkdir()
-        shutil.copy2(ROOT / ".scripts/skills.py", installer)
+        shutil.copy2(ROOT / "tooling/skills.py", installer)
         command = [sys.executable, str(installer)]
         options = ["--agent", "all", "--skill", "review-code"]
         installed = subprocess.run(
@@ -438,13 +463,14 @@ class InstallerTests(unittest.TestCase):
         for target in targets:
             self.assertEqual(moved / skill_path, (moved / target).resolve(strict=True))
             self.assertTrue((moved / target / "SKILL.md").is_file())
+            self.assertTrue((moved / target / "references/java/quality-rubric.md").is_file())
 
         (moved / skill_path).rename(moved / skill_path.with_name("old-name"))
         for target in targets:
             self.assertTrue((moved / target).is_symlink())
             self.assertFalse((moved / target).exists())
         subprocess.run(
-            [sys.executable, str(moved / checkout_path / ".scripts/skills.py"), "uninstall", *options],
+            [sys.executable, str(moved / checkout_path / "tooling/skills.py"), "uninstall", *options],
             cwd=moved,
             capture_output=True,
             check=True,

@@ -2,4 +2,5 @@
 *.iml
 __pycache__/
 *.py[cod]
+/.cache/
 /.eval-results/

@@ -10,7 +10,7 @@ The repository's deterministic tests verify installer behavior against the two s
 
 Agent Skills is an open format, not a guarantee that every client implements the same discovery, resource-loading, or invocation behavior. Specification-compatible clients may use packages through their own documented paths, but they are not managed by this installer unless listed above.
 
-The offline CLI is `.scripts/skills.py`, with Bash wrappers for installation, removal, and validation. Historical `scripts/` paths forward to the same implementation. `--agent all` selects Codex and Claude Code. Vercel's Skills CLI tracks installations separately. Use the installation method that owns the installed instance when updating or removing it. [Consumer installation and updates](../README.md#installation-modes)
+Use `python3 /path/to/toolkit/tooling/skills.py` for new scripts and submodule integrations. The `skills.py`, `install.sh`, `uninstall.sh`, and `validate.sh` entrypoints under `scripts/` and `.scripts/` still forward to the same CLI. Internal maintainer checks use `task` from the toolkit checkout. `--agent all` selects Codex and Claude Code. Vercel's Skills CLI tracks installations separately. Use the installation method that owns the installed instance when updating or removing it. [Consumer installation and updates](../README.md#installation-modes)
 
 ## Migrating to v2
 

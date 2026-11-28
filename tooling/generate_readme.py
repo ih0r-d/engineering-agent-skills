@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import evaluation_cases
+
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 BEGIN = "<!-- BEGIN GENERATED SKILL CATALOG -->"
@@ -53,7 +55,6 @@ def load_catalog_content() -> tuple[dict[str, Any], dict[str, str], dict[str, in
         catalog = json.loads((ROOT / "catalog.json").read_text(encoding="utf-8"))
         if not isinstance(catalog, dict) or not isinstance(catalog.get("categories"), list):
             raise ValueError("catalog.json must contain a categories list")
-        sys.path.insert(0, str(ROOT / ".scripts"))
         import skills
         import validate_yaml
         skill_fields = validate_yaml.skill_fields
@@ -87,19 +88,13 @@ def load_catalog_content() -> tuple[dict[str, Any], dict[str, str], dict[str, in
             return sum(1 for directory in (ROOT / "skills").glob(f"*/*/{kind}")
                        for path in directory.rglob("*") if path.is_file())
 
-        evaluation_cases = 0
-        for path in sorted((ROOT / "evals/cases").rglob("*.json")):
-            cases = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(cases, list):
-                raise ValueError(f"{path}: evaluation file must contain a JSON array")
-            evaluation_cases += len(cases)
         inventory = {
             "skills": len(package),
             "categories": len(catalog["categories"]),
             "references": resource_count("references"),
             "assets": resource_count("assets"),
             "scripts": resource_count("scripts"),
-            "evaluation_cases": evaluation_cases,
+            "evaluation_cases": len(evaluation_cases.load_cases()),
         }
         if len(descriptions) != inventory["skills"]:
             raise ValueError("Catalog skill IDs are not globally unique or metadata is incomplete")

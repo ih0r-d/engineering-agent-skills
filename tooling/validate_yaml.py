@@ -1,7 +1,3 @@
-# /// script
-# requires-python = ">=3.10"
-# dependencies = ["PyYAML==6.0.4"]
-# ///
 """Check repository YAML and Skill frontmatter with a full YAML parser."""
 
 from __future__ import annotations
@@ -111,6 +107,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--spec", action="store_true", help="Require the official Agent Skills validator")
     args = parser.parse_args()
+    root = skills.REPOSITORY
     try:
         manifests = [directory / "SKILL.md" for directory in skills.skill_directories()]
         if not manifests:
@@ -118,22 +115,22 @@ def main() -> int:
         result = subprocess.run(
             ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--",
              "*.yaml", "*.yml"],
-            check=True, stdout=subprocess.PIPE,
+            cwd=root, check=True, stdout=subprocess.PIPE,
         )
     except (OSError, skills.SkillError, subprocess.CalledProcessError) as error:
         print(f"ERROR: Could not enumerate repository YAML files: {error}", file=sys.stderr)
         return 1
 
-    candidates = (Path(os.fsdecode(entry)) for entry in result.stdout.split(b"\0") if entry)
+    candidates = (root / os.fsdecode(entry) for entry in result.stdout.split(b"\0") if entry)
     # Git's cached listing includes unstaged deletions and pre-move paths.
     paths = {path for path in candidates if path.is_symlink() or path.exists()}
-    paths.update(path.relative_to(skills.REPOSITORY) for path in manifests)
+    paths.update(manifests)
     failures = []
     for path in sorted(paths):
         try:
             validate_file(path, spec=args.spec)
         except (OSError, skills.SkillError, ValueError, yaml.YAMLError) as error:
-            failures.append(f"{path}: {error}")
+            failures.append(f"{path.relative_to(root)}: {error}")
     if failures:
         print("\n".join(f"FAIL: {failure}" for failure in failures), file=sys.stderr)
         return 1

@@ -6,7 +6,7 @@ The repository holds reusable engineering workflows for coding agents. A skill's
 | --- | --- |
 | `skills/` | Canonical skill instructions and resources |
 | `catalog.json` | Category definitions and unique skill membership by ID |
-| `.scripts/` | Offline installer, validators, generated README catalog tooling, repository checks, and locked maintainer dependencies |
+| `tooling/` | Offline installer, validators, generated README catalog tooling, repository checks, and locked maintainer dependencies |
 | `scripts/` | Compatibility entrypoints for older checkouts and submodule instructions |
 | `tests/` | Deterministic installer, catalog, resource, and specification regressions |
 | `evals/` | Offline evaluation cases and fixtures, plus manual skill verification guidance |
@@ -42,7 +42,7 @@ See the [Phase 2.8 catalog audit](skill-audit.md) for the historical baseline an
 
 ## Validation and installation boundaries
 
-The Python 3.10+ installer uses only the standard library. It resolves package sources through the catalog, installs flat skill directories, and checks bundled Markdown resource paths and ownership before writing. The offline `validate` command also checks category membership and layout. Evaluation cases follow the same catalog categories. The maintainer gate uses PyYAML and the pinned official `skills-ref` metadata validator. Repository checks enforce YAML types and duplicate-key handling; Lychee checks Markdown links and anchors. [Reference implementation](https://github.com/agentskills/agentskills/tree/f130f348f502d9804278a617f86929846896d2e9/skills-ref), [Maintainer dependency lock](../.scripts/spec/uv.lock)
+The Python 3.10+ installer uses only the standard library. It resolves package sources through the catalog, installs flat skill directories, and checks bundled Markdown resource paths and ownership before writing. The offline `validate` command also checks category membership and layout. Evaluation cases follow the same catalog categories. The maintainer gate uses PyYAML and the pinned official `skills-ref` metadata validator. Repository checks enforce YAML types and duplicate-key handling; Lychee checks Markdown links and anchors. [Reference implementation](https://github.com/agentskills/agentskills/tree/f130f348f502d9804278a617f86929846896d2e9/skills-ref), [Maintainer dependency lock](../tooling/spec/uv.lock)
 
 The installer supports project and user scope. A relative symlink follows the checked-out skill while a copied skill is an independently verified snapshot. Existing skill folders, installation scopes, and agent destinations are compatibility boundaries. [Installer compatibility](compatibility.md)
 
