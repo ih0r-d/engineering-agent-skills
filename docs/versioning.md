@@ -49,13 +49,13 @@ Earlier string-based catalogs work as comparison baselines, including the former
 
 ## Release modes and baselines
 
-| Future release | Version and snapshot | Proposed source tag |
+| Release | Version and snapshot | Source tag |
 | --- | --- | --- |
 | Toolkit | Advance the toolkit version as appropriate. The released catalog records the exact versions of all included skills and the source revision fixes their contents. Unchanged skills retain their versions. | `v0.1.0` |
 | Independent skill | Release one or more selected skills with their own versions. The toolkit and unrelated skill versions can stay unchanged. | One per skill, for example `review-code/v0.1.1` |
 | Combined | Release the toolkit snapshot and selected skill versions from the same source revision. Choose the increments separately. | Toolkit tag plus one tag per selected skill |
 
-Select released baselines explicitly. Use the latest toolkit release for the aggregate snapshot. For each skill whose latest published version is independent of that toolkit release, also select the latest published revision for that skill. A first release has no published baseline to check. These example tags describe the convention for future use.
+For a local check, select released baselines explicitly. Use the latest toolkit release for the aggregate snapshot and the latest published revision for each independently released skill. A first release has no published baseline to check. The manual release workflow resolves published baselines from GitHub Releases and their tags. [Release planning](releases.md#release-identities-and-baselines)
 
 ```sh
 # Toolkit snapshot and skills against the versions bundled in that release.
