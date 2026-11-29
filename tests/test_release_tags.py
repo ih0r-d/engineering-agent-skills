@@ -1,8 +1,11 @@
 """Verify local release tag preparation in disposable Git repositories."""
 
+from contextlib import redirect_stderr, redirect_stdout
+import io
 from pathlib import Path
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,7 +18,7 @@ import skills
 import versioning
 
 
-class ReleaseTagsTests(unittest.TestCase):
+class ReleaseTagsFixture(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
@@ -53,6 +56,8 @@ class ReleaseTagsTests(unittest.TestCase):
     def plan(self, mode="combined", names=None, all_skills=True):
         return release_tags.plan_tags(self.commit, mode, names or [], all_skills, self.origin, self.remote)
 
+
+class ReleaseTagsTests(ReleaseTagsFixture):
     def test_modes_and_preview_are_read_only(self) -> None:
         for mode, names, all_skills, tags in [
             ("toolkit", [], False, ["v0.1.0"]),
@@ -134,3 +139,216 @@ class ReleaseTagsTests(unittest.TestCase):
         versioning.git("remote", "set-url", "--push", "origin", "git@github.com:somewhere/else.git")
         with self.assertRaisesRegex(skills.SkillError, "both the fetch and push URL"):
             release_tags.read_origin()
+
+
+class ReleaseTagManagementTests(ReleaseTagsFixture):
+    def setUp(self) -> None:
+        super().setUp()
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.upstream = Path(directory.name)
+        self.remote_git("init", "--bare", "-q")
+        versioning.git("remote", "add", "origin", "git@github.com:example/project.git")
+        self.api = Mock()
+        self.api.request.return_value = {"full_name": "example/project", "permissions": {"push": True}}
+        self.api.releases.return_value = []
+        api = patch.object(release_tags, "GitHub", return_value=self.api)
+        api.start()
+        self.addCleanup(api.stop)
+        network = patch.object(release_tags, "network_git", side_effect=self.transport)
+        self.network = network.start()
+        self.addCleanup(network.stop)
+        self.release_tags = ("alpha/v0.1.0", "beta/v0.1.0", "v0.1.0")
+        release_tags.write_tags(self.plan(), {}, self.origin)
+        self.seed_remote(*self.release_tags)
+
+    def remote_git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.upstream, check=True,
+                              capture_output=True, text=True).stdout
+
+    def transport(self, args: list[str]) -> str:
+        command = [str(self.upstream) if arg == "origin" else arg for arg in args]
+        return subprocess.run(["git", *command], cwd=self.root,
+                              env={**os.environ, "GIT_ALLOW_PROTOCOL": "file"}, check=True,
+                              capture_output=True, text=True).stdout
+
+    def seed_remote(self, *tags: str) -> None:
+        self.transport(["push", "origin", *(f"refs/tags/{tag}" for tag in tags)])
+
+    def invoke(self, *args: str, token: str = "fixture") -> tuple[int, str]:
+        output = io.StringIO()
+        with (patch.object(sys, "argv", ["release_tags.py", *args]),
+              patch.dict(os.environ, {"GH_TOKEN": token}), redirect_stdout(output), redirect_stderr(output)):
+            status = release_tags.main()
+        return status, output.getvalue()
+
+    def delete(self, *args: str, token: str = "fixture") -> tuple[int, str]:
+        return self.invoke("delete", "--rev", self.commit, *args, token=token)
+
+    def test_inventory_filters_and_exposes_object_ids_and_type(self) -> None:
+        versioning.git("tag", "notes")
+        versioning.git("tag", "beta/v0.2.0")
+        code, report = self.invoke("list", "--version", "0.1.0", "--skill", "alpha", "--rev", self.commit)
+        self.assertEqual(0, code, report)
+        self.assertIn("alpha/v0.1.0 [synchronized]", report)
+        self.assertIn(release_tags.local_tags()["alpha/v0.1.0"][0], report)
+        self.assertIn(f"peeled {self.commit}", report)
+        self.assertNotIn("beta/v0.1.0", report)
+        _, report = self.invoke("list", "--product", "--remote", "origin")
+        self.assertNotIn("alpha", report)
+        self.assertIn("v0.1.0 [synchronized]", report)
+        _, report = self.invoke("list")
+        self.assertIn("notes [local-only]", report)
+        self.assertIn(f"lightweight {self.commit}", report)
+        _, report = self.invoke("list", "--rev", self.record_distinct())
+        self.assertIn("No tags", report)
+
+    def record_distinct(self) -> str:
+        (self.root / "notes").touch()
+        return self.record()
+
+    def test_version_preview_and_missing_metadata_never_delete(self) -> None:
+        code, report = self.delete("--version", "0.1.0", "--local", "--remote", token="")
+        self.assertEqual(0, code, report)
+        self.assertIn("--atomic", report)
+        self.assertIn("--force-with-lease=refs/tags/v0.1.0:", report)
+        self.assertIn("Release and draft state unverified", report)
+        self.assertIn("Dry run", report)
+        code, report = self.delete("--version", "0.1.0", "--local", "--apply", token="")
+        self.assertEqual(2, code, report)
+        self.assertIn("authorized GH_TOKEN", report)
+        self.assertFalse(any(call.args[0][0] == "push" for call in self.network.call_args_list))
+        self.assertEqual(set(self.release_tags), release_tags.local_tags().keys())
+        self.assertEqual(set(self.release_tags), release_tags.remote_inventory("origin").keys())
+
+    def test_local_and_remote_only_deletion(self) -> None:
+        code, report = self.delete("--tag", "alpha/v0.1.0", "--local", "--apply")
+        self.assertEqual(0, code, report)
+        self.assertIn("Verified local deletion", report)
+        self.assertNotIn("alpha/v0.1.0", release_tags.local_tags())
+        self.assertIn("alpha/v0.1.0", release_tags.remote_inventory("origin"))
+        code, report = self.delete("--tag", "beta/v0.1.0", "--remote", "--apply")
+        self.assertEqual(0, code, report)
+        self.assertIn("Verified remote deletion", report)
+        self.assertIn("beta/v0.1.0", release_tags.local_tags())
+        self.assertNotIn("beta/v0.1.0", release_tags.remote_inventory("origin"))
+        _, report = self.invoke("list")
+        self.assertIn("alpha/v0.1.0 [remote-only]", report)
+        self.assertIn("beta/v0.1.0 [local-only]", report)
+
+    def test_combined_deletion_preserves_unrelated_tags(self) -> None:
+        versioning.git("tag", "-am", "Unrelated", "other/v0.1.0")
+        self.seed_remote("other/v0.1.0")
+        code, report = self.delete("--version", "0.1.0", "--local", "--remote", "--apply")
+        self.assertEqual(0, code, report)
+        self.assertLess(report.index("Verified remote deletion"), report.index("Verified local deletion"))
+        self.assertEqual({"other/v0.1.0"}, release_tags.local_tags().keys())
+        self.assertEqual({"other/v0.1.0"}, release_tags.remote_inventory("origin").keys())
+
+    def test_reject_lightweight_and_unselected_revision(self) -> None:
+        git = versioning.git
+        git("update-ref", "refs/tags/alpha/v0.1.0", self.commit)
+        self.remote_git("update-ref", "refs/tags/alpha/v0.1.0", self.commit)
+        code, report = self.delete("--tag", "alpha/v0.1.0", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("must be annotated", report)
+        code, report = self.invoke("delete", "--rev", self.record_distinct(), "--tag",
+                                   "beta/v0.1.0", "--remote", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("peel to", report)
+
+    def test_conflict_includes_same_commit_with_different_annotated_tag_object(self) -> None:
+        versioning.git("tag", "-fam", "Different annotation", "v0.1.0")
+        _, report = self.invoke("list")
+        self.assertIn("v0.1.0 [conflict]", report)
+        code, report = self.delete("--tag", "v0.1.0", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("Conflicting identities", report)
+
+    def test_metadata_protects_published_immutable_and_draft_records(self) -> None:
+        for record, message in [
+            ({"tag_name": "v0.1.0", "draft": False, "immutable": False}, "published or immutable"),
+            ({"tag_name": "v0.1.0", "draft": True, "immutable": True}, "published or immutable"),
+            ({"id": 12, "tag_name": "v0.1.0", "draft": True, "immutable": False}, "draft #12"),
+            ({"tag_name": "v0.1.0", "draft": True}, "did not confirm"),
+            ({}, "incomplete release record"),
+        ]:
+            with self.subTest(record=record):
+                self.api.releases.return_value = [record]
+                code, report = self.delete("--tag", "v0.1.0", "--remote", "--apply")
+                self.assertEqual(2, code, report)
+                self.assertIn(message, report)
+        self.api.request.return_value = {"full_name": "example/project", "permissions": {"push": False}}
+        code, report = self.delete("--tag", "v0.1.0", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("draft visibility", report)
+        self.assertFalse(any(call.args[0][0] == "push" for call in self.network.call_args_list))
+
+    def test_remote_concurrent_change_rejects_the_entire_atomic_push(self) -> None:
+        def race(args: list[str]) -> str:
+            if args[0] == "push":
+                self.remote_git("update-ref", "refs/tags/alpha/v0.1.0", self.commit)
+            return self.transport(args)
+
+        self.network.side_effect = race
+        code, report = self.delete("--version", "0.1.0", "--remote", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("Atomic remote deletion failed", report)
+        self.assertEqual(set(self.release_tags), release_tags.local_tags().keys())
+        self.assertEqual(set(self.release_tags), release_tags.remote_inventory("origin").keys())
+
+    def test_uncertain_verification_preserves_local_tags_after_remote_success(self) -> None:
+        self.api.releases.side_effect = skills.SkillError("listing unavailable")
+        code, report = self.delete("--tag", "v0.1.0", "--remote", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("listing unavailable", report)
+        self.api.releases.side_effect = None
+
+        written = False
+
+        def unreadable(args: list[str]) -> str:
+            nonlocal written
+            if written:
+                raise subprocess.TimeoutExpired(args, 30)
+            result = self.transport(args)
+            written = args[0] == "push"
+            return result
+
+        self.network.side_effect = unreadable
+        code, report = self.delete("--tag", "v0.1.0", "--remote", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("Remote verification failed after the push", report)
+        self.assertIn("v0.1.0", release_tags.local_tags())
+        self.assertNotIn("v0.1.0", self.remote_git("tag", "--list").splitlines())
+
+    def test_remote_rejection_leaves_local_refs_in_place(self) -> None:
+        def reject(args: list[str]) -> str:
+            if args[0] == "push":
+                raise subprocess.CalledProcessError(1, args, stderr="private remote details")
+            return self.transport(args)
+
+        self.network.side_effect = reject
+        code, report = self.delete("--tag", "v0.1.0", "--remote", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("Local deletion did not run", report)
+        self.assertNotIn("private remote details", report)
+        self.assertIn("v0.1.0", release_tags.local_tags())
+        self.assertIn("v0.1.0", release_tags.remote_inventory("origin"))
+
+    def test_local_race_after_remote_success_leaves_no_partial_local_batch(self) -> None:
+        git = versioning.git
+
+        def race(*args: str, **kwargs) -> bytes:
+            if args[0] == "update-ref":
+                git("update-ref", "refs/tags/alpha/v0.1.0", self.commit)
+            return git(*args, **kwargs)
+
+        with patch.object(release_tags, "git", side_effect=race):
+            code, report = self.delete("--version", "0.1.0", "--remote", "--local", "--apply")
+        self.assertEqual(2, code, report)
+        self.assertIn("after verified remote deletion", report)
+        self.assertEqual(set(self.release_tags), release_tags.local_tags().keys())
+        self.assertEqual({}, release_tags.remote_inventory("origin"))
+        code, report = self.delete("--tag", "v0.1.0", "--remote", "--local", "--apply")
+        self.assertEqual(0, code, report)
+        self.assertNotIn("v0.1.0", release_tags.local_tags())
