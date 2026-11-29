@@ -9,4 +9,4 @@ Load when the project uses JUnit Jupiter annotations, extensions, parameterized 
 - Test exceptions through the public operation and assert the relevant type, cause, and observable state. Avoid asserting every message detail unless the message is a supported contract.
 - For asynchronous or concurrent behavior, synchronize on the observable condition with bounded waits and clean up executors. Arbitrary sleeps create slow and flaky tests.
 
-Source: [JUnit User Guide](https://docs.junit.org/current/user-guide/). Check the version-matched guide because the current documentation endpoint was unavailable during this audit.
+Select the guide for the project's resolved Jupiter and Platform versions. Check the engine and discovery configuration before changing tests or interpreting results. [JUnit User Guide](https://docs.junit.org/current/user-guide/)

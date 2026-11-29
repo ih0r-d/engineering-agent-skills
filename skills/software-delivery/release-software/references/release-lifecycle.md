@@ -5,7 +5,7 @@ Load when preparing a release candidate, choosing a version, or moving a verifie
 ## Candidate and version
 
 - Establish the source commit, target channel, support line, intended consumers, and repository version policy before selecting a version. Do not infer the shipped baseline from the highest local tag alone.
-- Apply Semantic Versioning only when the project declares a stable public API governed by SemVer. A breaking public API change increments major, compatible functionality increments minor, and compatible fixes increment patch. Pre-1.0 projects, private APIs, and distribution channels may define different policies; follow their documented contract.
+- SemVer starts with a declared public API. Versions `0.y.z` represent initial development, when that API can still change. Follow the project's documented policy for increments during this period. Version `1.0.0` establishes the public API for stable releases. After that, incompatible public API changes increment major, compatible functionality increments minor, and compatible bug fixes increment patch. Identify the API and channel before recommending a version.
 - Use prerelease identifiers such as `rc` only when they are part of the established channel policy. A release candidate is a candidate artifact that still needs the release gates; its name alone does not establish readiness.
 - Update the project's canonical version source and changelog using its established process. Summarize user-visible changes, compatibility impact, required migration, support changes, and known limitations. Do not claim fixes or security properties without evidence.
 

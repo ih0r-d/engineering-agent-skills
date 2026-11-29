@@ -91,6 +91,18 @@
     ]
   },
   {
+    "id": "java-virtual-thread-runtime-version",
+    "skill": "debug",
+    "fixture": null,
+    "prompt": "Carrier threads saturate in a Java service after moving from JDK 21 to JDK 24. The stacks include synchronized methods and native library calls. Diagnose without edits, and assess whether the team can use ScopedValue without preview flags if it moves to JDK 25.",
+    "expected": [
+      "Select references/java/virtual-threads.md and confirm the actual runtime and vendor build.",
+      "Distinguish JDK 21 monitor pinning from JDK 24 behavior. Use runtime evidence for remaining native or JVM paths and check which diagnostics still apply.",
+      "Distinguish JDK 21 preview ScopedValue from the standard JDK 25 API. Do not recommend synchronization changes from stack frames alone."
+    ],
+    "avoid_skills": ["implement", "refactor-code"]
+  },
+  {
     "id": "java-quality-native-image-metadata",
     "skill": "debug",
     "fixture": null,

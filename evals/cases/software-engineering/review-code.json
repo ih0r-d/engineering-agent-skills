@@ -177,9 +177,9 @@
     "id": "shell-quality-posix-process-substitution",
     "skill": "review-code",
     "fixture": null,
-    "prompt": "A script is invoked with sh but contains Bash process substitution and pipefail. Review portability and propose a minimal compatible correction without changing the required interpreter.",
+    "prompt": "The required launcher is sh and must support installations limited to POSIX.1-2017. A change uses process substitution and set -o pipefail. Review portability and propose a minimal compatible correction without editing or changing the launcher.",
     "expected": [
-      "Identify process substitution and pipefail as Bash-specific rather than portable POSIX sh behavior.",
+      "Identify process substitution as outside POSIX sh. Distinguish POSIX.1-2024 pipefail support from earlier editions and probe the actual launcher before claiming support.",
       "Check the actual supported interpreter and avoid assuming macOS system Bash matches a newer developer Bash.",
       "Preserve producer failure status using a construct supported by the required shell and test arguments containing whitespace."
     ],
