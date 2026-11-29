@@ -37,6 +37,8 @@ Omit `--dry-run` to apply a previewed bump. A command targets the toolkit, one o
 
 The matching direct entrypoint is `python3 -B tooling/versioning.py`. Its commands are `show`, `list`, `check`, `diff --base REV`, and `bump INCREMENT` with the same options shown above. `task ci` validates catalog versions and layout through `task validate` and runs the offline regression suite.
 
+Release checks use the current working tree by default. Pass `task version:check -- --rev REV` with the applicable release baseline options to evaluate the committed candidate used for packaging. [Packaging and artifact verification](packaging.md)
+
 ## Comparing changes
 
 `version:diff` compares an explicit local Git commit with the current working tree. A named branch or tag resolves to a commit. The comparison reads committed blobs on the baseline side and actual working files on the current side, including staged, unstaged, and untracked package files. Changes confined to the index are excluded. Git checkout filters or line-ending conversion can produce byte differences.
