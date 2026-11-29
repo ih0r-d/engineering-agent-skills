@@ -68,6 +68,52 @@ resolve to the source commit remain in place. The preview prints the exact atomi
 tags missing at origin and the inputs for a future approved workflow dispatch. Review the output
 before pushing.
 
+## Inspect or retire release tags
+
+1. Inspect local and remote identities. Compare raw annotated tag objects and peeled commits. A
+   conflict can mean different annotations at the same commit. Lightweight tags appear in the
+   inventory and are ineligible for deletion through this command.
+
+   ```bash
+   task release:tags:list -- --version 0.1.0 --rev SOURCE_SHA --remote origin
+   task release:tags:list -- --skill review-code
+   task release:tags:list -- --product
+   ```
+
+2. Preview deletion of obsolete tags using their committed catalog and original source. Select
+   exactly one version or repeat `--tag` for explicit names. Choose `--local`, `--remote`, or both
+   and use `--remote-name` to select a remote other than `origin`. Deletion defaults to dry-run.
+
+   ```bash
+   task release:tags:delete -- --version 0.1.0 --rev SOURCE_SHA --local --remote --dry-run
+   task release:tags:delete -- --tag review-code/v0.1.0 --rev SOURCE_SHA --local --dry-run
+   ```
+
+3. Check release and draft state. An authorized `GH_TOKEN` with repository and draft visibility lets
+   the tool verify state using GitHub's read-only API. Published or immutable releases block
+   deletion. An associated draft also blocks deletion until a maintainer reconciles it separately.
+   Missing authorization allows an unverified preview and blocks apply.
+4. Obtain explicit maintainer approval. Preserve the original commit and inventory, and prevent
+   concurrent publication while retiring tags. Public tags can be pinned, mirrored, and cached even
+   when no GitHub Release exists. Reusing their names for different content can break consumers.
+   Preserve the published identities and increment versions when prior use cannot be ruled out.
+5. Apply the same approved selection with `--apply` in place of `--dry-run`. The tool rechecks
+   release state and uses one atomic remote push with an exact object lease per ref. Server policy
+   can reject that operation. In combined mode it verifies remote absence before using a guarded
+   local transaction.
+6. Verify removal with `task release:tags:list` and retain the evidence. If the remote operation
+   succeeds but a local ref changes, the already-completed remote deletion remains visible. Inspect
+   both sides, then preview the remaining scope before any further apply.
+7. Prepare new tags using the approved revision and version policy. Review the creation preview.
+8. Run the release preview, then verify the artifacts against the approved commit.
+9. Publish only after the usual release approval and environment gate.
+
+GitHub release metadata and Git refs are checked separately. Coordinate a maintenance window to
+avoid creating a release or recreating a ref during retirement. The tool does not change releases,
+drafts, or repository protection.
+[GitHub release visibility](https://docs.github.com/en/rest/releases/releases#list-releases) ·
+[Git atomic push and leases](https://git-scm.com/docs/git-push)
+
 ## Generate the changelog
 
 Install git-cliff 2.14.2 on your PATH. The prepare job installs the same version with a pinned

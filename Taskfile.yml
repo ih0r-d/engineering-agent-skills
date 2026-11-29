@@ -139,6 +139,16 @@ tasks:
     cmds:
       - python3 -B tooling/release_tags.py combined {{.CLI_ARGS}}
 
+  release:tags:list:
+    desc: Inspect local and remote tag identities without changing refs
+    cmds:
+      - python3 -B tooling/release_tags.py list {{.CLI_ARGS}}
+
+  release:tags:delete:
+    desc: Preview bounded tag deletion or apply it with explicit approval
+    cmds:
+      - python3 -B tooling/release_tags.py delete {{.CLI_ARGS}}
+
   changelog:generate:
     desc: Generate the toolkit changelog from published release history
     cmds:
