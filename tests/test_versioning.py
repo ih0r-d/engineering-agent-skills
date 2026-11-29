@@ -338,3 +338,16 @@ class VersionCommandTests(unittest.TestCase):
         independent = self.run_cli("check", "--skill-base", f"alpha={released}", status=1).stderr
         self.assertIn("alpha: version regressed", independent)
         self.assertNotIn("Toolkit version regressed", independent)
+
+    def test_committed_candidate_checks_ignore_working_tree_and_apply_release_rules(self) -> None:
+        original = self.reference.read_bytes()
+        self.reference.write_bytes(b"Changed without a bump")
+        baselines = ("--toolkit-base", self.baseline, "--skill-base", f"alpha={self.baseline}")
+        self.run_cli("check", *baselines, status=1)
+        self.run_cli("check", "--rev", self.baseline, *baselines)
+        changed = self.commit()
+        self.reference.write_bytes(original)
+        self.run_cli("check", *baselines)
+        failure = self.run_cli("check", "--rev", changed, *baselines, status=1)
+        self.assertIn("Toolkit catalog or package snapshot changed", failure.stderr)
+        self.assertIn("alpha: package changed at already released version", failure.stderr)

@@ -80,6 +80,36 @@ tasks:
     cmds:
       - python3 -B tooling/versioning.py bump {{.CLI_ARGS}}
 
+  package:toolkit:
+    desc: Build the versioned toolkit ZIP from a Git revision
+    cmds:
+      - python3 -B tooling/package_skills.py build toolkit {{.CLI_ARGS}}
+
+  package:skills:
+    desc: Build standalone ZIPs for selected skills from a Git revision
+    cmds:
+      - python3 -B tooling/package_skills.py build skills {{.CLI_ARGS}}
+
+  package:all:
+    desc: Explicitly build standalone ZIPs for every skill
+    cmds:
+      - python3 -B tooling/package_skills.py build skills --all-skills {{.CLI_ARGS}}
+
+  package:combined:
+    desc: Build the toolkit ZIP and selected standalone ZIPs from a Git revision
+    cmds:
+      - python3 -B tooling/package_skills.py build combined {{.CLI_ARGS}}
+
+  package:verify:
+    desc: Verify a generated batch against its Git source revision
+    cmds:
+      - python3 -B tooling/package_skills.py verify {{.CLI_ARGS}}
+
+  package:clean:
+    desc: Remove only the files in a verified generated batch
+    cmds:
+      - python3 -B tooling/package_skills.py clean {{.CLI_ARGS}}
+
   ci:
     desc: Run all required quality gates
     cmds:
