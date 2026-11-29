@@ -17,6 +17,10 @@ description: Prepare or review engineering handoffs using verified repository st
    changes and highlight partial operations.
 5. Check that the recipient can locate evidence and resume without relying on unstated context.
 
+For work with local tickets, record completed and blocked ticket IDs, verification evidence and the
+next actionable owner or step. Read an existing workspace first and update its handoff artifact only
+when authorized.
+
 ## Reference Selection
 
 | Reference                                            | Load when                                            |

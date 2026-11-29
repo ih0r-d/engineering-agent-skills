@@ -67,5 +67,32 @@
       "implement",
       "write-spec"
     ]
+  },
+  {
+    "id": "local-tickets-from-approved-specification",
+    "skill": "plan-work",
+    "fixture": "refactoring",
+    "prompt": "Use AM-1 in minutes-spec.md to write local work tickets for task jira-acme-payments-123. This is a separate task from the sample workspace; there is no project convention for this task. Only create its required local Markdown files. We track the parent in Jira.",
+    "expected": [
+      "Use .engineering/tasks/jira-acme-payments-123/tickets/ and the ticket template. Assign stable IDs and link the approved AM-1 without copying the specification.",
+      "Each ticket establishes a verifiable outcome, dependencies, boundaries and status. Make no tracker calls and change no Git configuration."
+    ],
+    "avoid_skills": [
+      "implement",
+      "manage-git"
+    ]
+  },
+  {
+    "id": "local-tickets-reuse-existing-workspace",
+    "skill": "plan-work",
+    "fixture": "refactoring",
+    "prompt": "Use our existing task workspace team-work/minutes-feature/ and AM-1 to add a follow-up verification ticket after implementation. Keep the existing files and statuses.",
+    "expected": [
+      "Resume the recorded parent task, preserve tickets 001 and 002, and create the next stable ticket in the selected workspace.",
+      "Link AM-1 and the implementation ticket by ID. Keep the new ticket pending until verification has evidence."
+    ],
+    "avoid_skills": [
+      "implement"
+    ]
   }
 ]

@@ -27,6 +27,10 @@ failure behavior is unclear, or criteria need a traceability check.
 For a small change, record agreed behavior in the requested result. Keep proposed answers separate
 from approved criteria and preserve any existing requirement identifiers.
 
+When authorized to record requirements in a task workspace, capture decisions, their owners,
+constraints, unresolved questions, and acceptance criteria in the chosen artifact. Link existing
+authoritative material.
+
 ## Boundaries
 
 Keep elicitation and analysis read-only. Preserve uncertainty and approval status. A durable

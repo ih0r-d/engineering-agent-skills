@@ -30,6 +30,10 @@ description: Plan risk-based verification or write, review, and run unit, integr
 Reuse requirement identifiers where available. Map each criterion to observed results and call out
 gaps or unexecuted checks. Prefer the repository’s current way of recording evidence.
 
+For a selected ticket, verify the applicable acceptance criteria and preserve the exact commands and
+outcomes. With approval, record that evidence in the chosen workspace. Mark a ticket verified only
+when its required observable checks pass.
+
 ## Reference selection
 
 | Reference                                                     | Load when                                                                                                                                                      |

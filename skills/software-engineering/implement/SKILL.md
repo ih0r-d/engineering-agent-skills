@@ -31,6 +31,10 @@ Work directly from approved criteria and relevant architecture decisions when th
 changes, verify the agreed behavior directly without creating a separate specification, design, or
 plan.
 
+For a selected local ticket, verify its parent, approved scope, acceptance criteria, dependencies,
+and constraints before edits. Report blocked prerequisites without implementing downstream work.
+Record actual changes and unresolved issues in the ticket only with workspace edit authorization.
+
 ## Reference selection
 
 | Reference                                                            | Load when                                                                                |
