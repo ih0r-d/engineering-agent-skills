@@ -156,15 +156,16 @@ task release:tags:delete -- --version 0.1.0 --rev 81b7c5b72d93f9fc8c0b1875266228
 
 Deletion requires a revision, checked annotated identities drawn from its committed catalog, and
 either one explicit version or repeatable exact `--tag` values. Select `--local`, `--remote`, or
-both. `--remote-name` replaces the default remote for deletion. `--apply` requires affirmative
-GitHub repository and draft visibility through authorized `GH_TOKEN` access. Existing published,
-immutable or draft records block the command. Reconcile associated drafts separately before
-reviewing a new plan. Atomic Git pushes use exact remote object leases and explicit refs. Combined
-mode verifies remote deletion before guarded local deletion. The local ref transaction never
-dereferences a selected tag into another ref. Local and remote Git and GitHub metadata are separate
-systems; coordinate with other maintainers to prevent concurrent publication. A completed remote
-deletion can precede a rejected local transaction. Inspect both sides before any retry. Regression
-tests used a disposable bare remote and mocked GitHub responses.
+both. `--remote-name` replaces the default remote for deletion. The tag commands now use Git only.
+Before passing `--apply` for public tags, a maintainer must verify published and immutable releases
+and draft state separately. Keep tags associated with published or immutable releases, and reconcile
+associated drafts before reconsidering a deletion. The release workflow still checks
+published-version baselines through GitHub. Atomic Git pushes use exact remote object leases and
+explicit refs. Combined mode verifies remote deletion before guarded local deletion. The local
+transaction never dereferences a selected tag into another ref. Coordinate with other maintainers to
+prevent concurrent publication. A completed remote deletion can precede a rejected local
+transaction. Inspect both sides before any retry. Git tag regressions use a disposable bare remote;
+release workflow regressions mock GitHub responses.
 [Tag retirement procedure](../releases.md#inspect-or-retire-release-tags)
 
 ## 13. Repository changes

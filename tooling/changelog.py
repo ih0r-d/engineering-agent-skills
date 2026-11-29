@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -14,6 +15,18 @@ from skills import SkillError, version_parts
 from versioning import git
 
 CONFIG = Path(__file__).resolve().parents[1] / "cliff.toml"
+
+GITHUB_ORIGIN = re.compile(r"(?:git@github\.com:|ssh://git@github\.com/|https://github\.com/)"
+                           r"([A-Za-z0-9-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?")
+
+
+def github_repository() -> str:
+    urls = [git("remote", "get-url", *args, "--all", "origin").decode().splitlines()
+            for args in ((), ("--push",))]
+    matches = [GITHUB_ORIGIN.fullmatch(value[0]) if len(value) == 1 else None for value in urls]
+    if not all(matches) or matches[0][1].lower() != matches[1][1].lower():
+        raise SkillError("Configure one GitHub repository as both the fetch and push URL for origin")
+    return matches[0][1]
 
 
 def skill_paths(revision_range: str, skill: str, current_path: str) -> set[str]:
@@ -67,7 +80,6 @@ def toolkit_changelog(revision: str, history) -> str:
 
 def main() -> int:
     from release import released_history
-    from release_tags import repository_from_origin
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rev", required=True, help="Committed upper bound for published toolkit history")
@@ -75,7 +87,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         revision = git("rev-parse", "--verify", "--end-of-options", f"{args.rev}^{{commit}}").decode().strip()
-        remote = GitHub(repository_from_origin(), os.environ.get("GH_TOKEN", ""), public=True)
+        remote = GitHub(github_repository(), os.environ.get("GH_TOKEN", ""), public=True)
         text = toolkit_changelog(revision, released_history(remote))
         output = skills.REPOSITORY / "CHANGELOG.md"
         if args.check:

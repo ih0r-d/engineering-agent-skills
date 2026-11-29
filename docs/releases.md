@@ -52,9 +52,12 @@ versions where applicable, relevant commits since the selected baseline, and ver
 ## Prepare local release tags
 
 Use a clean checkout and an explicit committed revision reachable from the current default branch at
-`origin`. The commands read remote refs and published GitHub release baselines. Set `GH_TOKEN` to an
-existing authorized token if draft visibility is needed. Public repositories support unauthenticated
-reads for published history.
+`origin`. Tag commands use Git and the configured remote's ordinary Git access. They require no
+GitHub token or CLI. For preparation and deletion, configure a single identical fetch and push URL
+for the selected remote so the inspected and written refs belong to the same destination.
+
+Run the release workflow with `publish: false` to check published-version baselines. That workflow
+reads GitHub release records and fails if it cannot verify the required metadata.
 
 ```sh
 task release:tags:toolkit -- --rev main
@@ -63,10 +66,11 @@ task release:tags:all -- --rev main
 task release:tags:combined -- --rev main --all-skills --dry-run
 ```
 
-Pass `--apply` to create the missing annotated local tags in one transaction. Existing tags that
-resolve to the source commit remain in place. The preview prints the exact atomic push command for
-tags missing at origin and the inputs for a future approved workflow dispatch. Review the output
-before pushing.
+Pass `--apply` to create the missing annotated local tags in one transaction. Existing tags must be
+annotated and resolve to the selected commit. A local tag and its counterpart at origin must agree
+on the tag object as well as the commit. Tag preparation prints the release workflow inputs and,
+once the pending local tags exist, a separate atomic push command. That command pins the tag object
+IDs and expects the destination tags to be absent. Review it before pushing.
 
 ## Inspect or retire release tags
 
@@ -89,18 +93,18 @@ before pushing.
    task release:tags:delete -- --tag review-code/v0.1.0 --rev SOURCE_SHA --local --dry-run
    ```
 
-3. Check release and draft state. An authorized `GH_TOKEN` with repository and draft visibility lets
-   the tool verify state using GitHub's read-only API. Published or immutable releases block
-   deletion. An associated draft also blocks deletion until a maintainer reconciles it separately.
-   Missing authorization allows an unverified preview and blocks apply.
+3. Before deleting public tags, a maintainer must inspect the associated published releases and
+   drafts with sufficient repository access. The Git-only command has no release metadata. Keep tags
+   associated with published or immutable releases. Reconcile any associated draft separately, then
+   check again. Stop if you cannot verify the release and draft state.
 4. Obtain explicit maintainer approval. Preserve the original commit and inventory, and prevent
    concurrent publication while retiring tags. Public tags can be pinned, mirrored, and cached even
    when no GitHub Release exists. Reusing their names for different content can break consumers.
    Preserve the published identities and increment versions when prior use cannot be ruled out.
-5. Apply the same approved selection with `--apply` in place of `--dry-run`. The tool rechecks
-   release state and uses one atomic remote push with an exact object lease per ref. Server policy
-   can reject that operation. In combined mode it verifies remote absence before using a guarded
-   local transaction.
+5. Apply the same approved selection with `--apply` in place of `--dry-run`. The tool checks Git
+   identities and uses one atomic remote push with an exact object lease per ref. Server policy can
+   reject that operation. In combined mode it verifies remote absence before using a guarded local
+   transaction.
 6. Verify removal with `task release:tags:list` and retain the evidence. If the remote operation
    succeeds but a local ref changes, the already-completed remote deletion remains visible. Inspect
    both sides, then preview the remaining scope before any further apply.
@@ -108,9 +112,9 @@ before pushing.
 8. Run the release preview, then verify the artifacts against the approved commit.
 9. Publish only after the usual release approval and environment gate.
 
-GitHub release metadata and Git refs are checked separately. Coordinate a maintenance window to
-avoid creating a release or recreating a ref during retirement. The tool does not change releases,
-drafts, or repository protection.
+Maintain separation between the manual release-state check and the Git ref transaction. Coordinate a
+maintenance window to avoid creating a release or recreating a ref during retirement. The tool does
+not change releases, drafts, or repository protection.
 [GitHub release visibility](https://docs.github.com/en/rest/releases/releases#list-releases) ·
 [Git atomic push and leases](https://git-scm.com/docs/git-push)
 

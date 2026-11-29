@@ -184,6 +184,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual({}, self.remote.tags)
         self.assertEqual("", self.git("status", "--porcelain"))
 
+    def test_unavailable_github_history_blocks_release_preparation_and_publication(self) -> None:
+        plan, env = self.authorized("v0.1.0")
+        release.prepare(plan, self.remote, self.bundle)
+        with patch.object(self.remote, "releases", side_effect=release.GitHubError("Release history unavailable")):
+            with self.assertRaisesRegex(release.GitHubError, "Release history unavailable"):
+                release.prepare(plan, self.remote, self.workspace / "blocked")
+            with self.assertRaisesRegex(release.GitHubError, "Release history unavailable"):
+                release.publish(plan, self.remote, self.bundle, env)
+        self.assertFalse((self.workspace / "blocked").exists())
+        self.assertEqual([], self.remote.events)
+
     def test_skills_and_combined_keep_independent_batches_and_manifests(self) -> None:
         for mode, options, directories in (
             ("skills", {"RELEASE_SKILLS": "beta, alpha"}, {"skill-alpha", "skill-beta"}),
