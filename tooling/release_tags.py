@@ -321,11 +321,11 @@ def apply_delete(remote: str, local_refs: dict[str, TagRef], remote_refs: dict[s
         if remote_refs:
             print("Verified remote deletion: " + ", ".join(remote_refs))
     if local_refs:
-        commands = ["start", "option no-deref",
+        commands = ["start",
                     *(f"delete {TAG_PREFIX}{tag} {ref.object_id}" for tag, ref in local_refs.items()),
                     "prepare", "commit"]
         try:
-            git("update-ref", "-m", "Delete approved release tags", "--stdin",
+            git("update-ref", "-m", "Delete approved release tags", "--no-deref", "--stdin",
                 input_data=("\n".join(commands) + "\n").encode())
         except SkillError as error:
             detail = " after verified remote deletion" if remote_refs else ""

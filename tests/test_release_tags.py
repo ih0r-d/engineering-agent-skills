@@ -335,6 +335,21 @@ class ReleaseTagManagementTests(ReleaseTagsFixture):
         self.assertIn("v0.1.0", release_tags.local_tags())
         self.assertIn("v0.1.0", release_tags.remote_inventory("origin"))
 
+    def test_concurrent_symbolic_tag_cannot_delete_an_unrelated_ref(self) -> None:
+        git = versioning.git
+        object_id = release_tags.local_tags()["beta/v0.1.0"][0]
+        git("update-ref", "refs/tags/keeper", object_id)
+
+        def race(*args: str, **kwargs) -> bytes:
+            if args[0] == "update-ref":
+                git("symbolic-ref", "refs/tags/beta/v0.1.0", "refs/tags/keeper")
+            return git(*args, **kwargs)
+
+        with patch.object(release_tags, "git", side_effect=race):
+            self.delete("--version", "0.1.0", "--local", "--apply")
+        self.assertIn("keeper", release_tags.local_tags())
+        self.assertEqual(object_id, release_tags.local_tags()["keeper"][0])
+
     def test_local_race_after_remote_success_leaves_no_partial_local_batch(self) -> None:
         git = versioning.git
 
