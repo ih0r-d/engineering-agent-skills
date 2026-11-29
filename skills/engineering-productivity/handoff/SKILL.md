@@ -7,19 +7,24 @@ description: Prepare or review engineering handoffs using verified repository st
 
 ## Workflow
 
-1. Identify the recipient, purpose, and handoff scope. Verify the exact repository revision and working-tree state when available.
-2. Summarize completed work and decisions with evidence. Point to the current governing requirements, constraints and affected contracts.
-3. Record the command and actual outcome for each executed check. Distinguish passed, failed, skipped and unexecuted checks. Load the reference for incomplete or risky work.
-4. Identify unfinished work, blockers, prerequisites, and a safe next action. Preserve unrelated changes and highlight partial operations.
+1. Identify the recipient, purpose, and handoff scope. Verify the exact repository revision and
+   working-tree state when available.
+2. Summarize completed work and decisions with evidence. Point to the current governing
+   requirements, constraints and affected contracts.
+3. Record the command and actual outcome for each executed check. Distinguish passed, failed,
+   skipped and unexecuted checks. Load the reference for incomplete or risky work.
+4. Identify unfinished work, blockers, prerequisites, and a safe next action. Preserve unrelated
+   changes and highlight partial operations.
 5. Check that the recipient can locate evidence and resume without relying on unstated context.
 
 ## Reference Selection
 
-| Reference | Load when |
-| --- | --- |
+| Reference                                            | Load when                                            |
+| ---------------------------------------------------- | ---------------------------------------------------- |
 | [Detailed guidance](references/handoff-checklist.md) | Task-specific decisions require additional guidance. |
 
-When transferring ownership or resuming interrupted work, use [the compact handoff template](assets/handoff-template.md) and include only relevant evidence.
+When transferring ownership or resuming interrupted work, use
+[the compact handoff template](assets/handoff-template.md) and include only relevant evidence.
 
 ## Constraints
 
@@ -30,4 +35,5 @@ When transferring ownership or resuming interrupted work, use [the compact hando
 
 ## Expected Output
 
-Return current state, completed changes, decisions, verification, remaining risks, blockers, and next actions.
+Return current state, completed changes, decisions, verification, remaining risks, blockers, and
+next actions.

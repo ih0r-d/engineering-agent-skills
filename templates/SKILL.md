@@ -20,11 +20,14 @@ State the useful outcome in one sentence.
 
 ## Reference selection
 
-Link each relevant resource directly and state what task and technology evidence warrants reading it. Follow explicit user technology requirements first and use the generic workflow where specialized guidance is unavailable. Remove this section if no reference is needed.
+Link each relevant resource directly and state what task and technology evidence warrants reading
+it. Follow explicit user technology requirements first and use the generic workflow where
+specialized guidance is unavailable. Remove this section if no reference is needed.
 
 ## Reusable resources
 
-Use a bundled script or asset only when the current task needs it. State its path, required input, and expected result; omit this section when the skill has no such resources.
+Use a bundled script or asset only when the current task needs it. State its path, required input,
+and expected result; omit this section when the skill has no such resources.
 
 ## Gotchas
 

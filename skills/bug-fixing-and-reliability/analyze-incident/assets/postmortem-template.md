@@ -14,22 +14,23 @@
 
 ## Timeline
 
-| Time (include zone) | Event or action | Evidence/source |
-| --- | --- | --- |
-| <Time> | <Observed fact or response> | <Link, log, metric, or record> |
+| Time (include zone) | Event or action             | Evidence/source                |
+| ------------------- | --------------------------- | ------------------------------ |
+| <Time>              | <Observed fact or response> | <Link, log, metric, or record> |
 
 ## Findings
 
 - **Confirmed facts:** <Evidence-backed observations>
-- **Root cause:** <State confidence and causal mechanism; use multiple causes or leave unresolved when evidence is insufficient.>
+- **Root cause:** <State confidence and causal mechanism; use multiple causes or leave unresolved
+  when evidence is insufficient.>
 - **Contributing factors:** <Conditions that increased likelihood or impact>
 - **Unknowns:** <Questions not resolved by available evidence>
 
 ## Corrective actions
 
-| Action | Intended risk reduction | Owner | Due/status |
-| --- | --- | --- | --- |
-| <Specific, verifiable action> | <Expected effect> | <Owner> | <Date/status> |
+| Action                        | Intended risk reduction | Owner   | Due/status    |
+| ----------------------------- | ----------------------- | ------- | ------------- |
+| <Specific, verifiable action> | <Expected effect>       | <Owner> | <Date/status> |
 
 ## Recovery verification and follow-up
 

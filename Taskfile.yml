@@ -1,4 +1,3 @@
-
 version: '3'
 
 tasks:
@@ -33,6 +32,16 @@ tasks:
     desc: List pilot scenarios and prompts for manual comparisons
     cmds:
       - python3 -B tooling/eval_pilot.py {{.CLI_ARGS}}
+
+  format:markdown:
+    desc: Format Markdown files
+    cmds:
+      - prettier "**/*.md" --write
+
+  format:markdown:check:
+    desc: Check Markdown formatting
+    cmds:
+      - prettier "**/*.md" --check
 
   quality:
     desc: Run static analysis and security checks

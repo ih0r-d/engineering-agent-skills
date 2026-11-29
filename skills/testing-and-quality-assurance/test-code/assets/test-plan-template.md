@@ -8,8 +8,8 @@
 
 <What evidence is needed and how coverage maps to risk.>
 
-| Test level or boundary | Scenarios | Evidence/owner |
-| --- | --- | --- |
+| Test level or boundary                      | Scenarios                             | Evidence/owner        |
+| ------------------------------------------- | ------------------------------------- | --------------------- |
 | <Unit, integration, contract, system, etc.> | <Important behavior and failure case> | <Test suite or owner> |
 
 ## Environment and data

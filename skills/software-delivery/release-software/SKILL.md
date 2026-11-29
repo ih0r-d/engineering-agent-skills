@@ -9,33 +9,41 @@ description: Audit release readiness or prepare versions, changelogs, release no
 
 Default to review or preparation.
 
-| Mode | Responsibility |
-| --- | --- |
-| Review | Inspect changes and release gates without edits. |
-| Preparation | Draft release notes, version changes or workflow fixes only as requested. |
+| Mode         | Responsibility                                                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------- |
+| Review       | Inspect changes and release gates without edits.                                                   |
+| Preparation  | Draft release notes, version changes or workflow fixes only as requested.                          |
 | Verification | Inspect existing artifacts and run safe local checks after evaluating build hooks and CI profiles. |
 
 ## Workflow
 
-1. Identify the intended commit, last shipped release for the channel, version policy, distribution targets and existing CI release workflow.
+1. Identify the intended commit, last shipped release for the channel, version policy, distribution
+   targets and existing CI release workflow.
 2. Check local evidence first and record missing or stale release information.
-3. Follow explicit user requirements for technology and distribution first, then identify the channel, tools and versions from release manifests, dependencies, artifact metadata and pipeline configuration. Load only references matching the task and channel. Use the generic workflow and project conventions when no specialized guidance applies.
+3. Follow explicit user requirements for technology and distribution first, then identify the
+   channel, tools and versions from release manifests, dependencies, artifact metadata and pipeline
+   configuration. Load only references matching the task and channel. Use the generic workflow and
+   project conventions when no specialized guidance applies.
 4. Inspect changes, artifacts and release gates within the selected operating mode.
 5. Use existing release automation and scoped fixes.
-6. Before authorized release execution, confirm the commit, version, channel, approved effects and existing pipeline.
-7. Verify the published identity before reporting success and inspect for partial publication before retrying.
+6. Before authorized release execution, confirm the commit, version, channel, approved effects and
+   existing pipeline.
+7. Verify the published identity before reporting success and inspect for partial publication before
+   retrying.
 8. Store complete non-sensitive logs locally.
 
 ## Reference Selection
 
-| Reference | Load when |
-| --- | --- |
-| [Readiness and authorization](references/release-checklist.md) | Preparing versions, release notes, gates or rollback plans. |
-| [Artifact verification](references/artifact-verification.md) | Verifying artifacts for the relevant Maven, Python or container channel. |
-| [Release lifecycle](references/release-lifecycle.md) | Establishing a release candidate, applying a version policy, or promoting an immutable artifact. |
-| [Hotfixes and backports](references/hotfix-and-backport.md) | Releasing an urgent correction or maintaining the fix across supported release lines. |
+| Reference                                                      | Load when                                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Readiness and authorization](references/release-checklist.md) | Preparing versions, release notes, gates or rollback plans.                                      |
+| [Artifact verification](references/artifact-verification.md)   | Verifying artifacts for the relevant Maven, Python or container channel.                         |
+| [Release lifecycle](references/release-lifecycle.md)           | Establishing a release candidate, applying a version policy, or promoting an immutable artifact. |
+| [Hotfixes and backports](references/hotfix-and-backport.md)    | Releasing an urgent correction or maintaining the fix across supported release lines.            |
 
-When assessing a release candidate, use [the readiness checklist](assets/release-readiness-checklist.md). A completed checklist records evidence; it does not authorize publishing or deployment.
+When assessing a release candidate, use
+[the readiness checklist](assets/release-readiness-checklist.md). A completed checklist records
+evidence; it does not authorize publishing or deployment.
 
 ## Authorization
 

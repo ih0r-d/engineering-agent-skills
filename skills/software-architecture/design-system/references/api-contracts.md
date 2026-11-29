@@ -2,12 +2,12 @@
 
 ## Protocol Selection
 
-| Approach | Consider when |
-| --- | --- |
-| HTTP resource API | Consumers interact with resources using HTTP semantics. |
-| RPC | Consumers invoke explicit typed operations. |
-| GraphQL | Consumers need flexible selection of related data. |
-| Events | Producers and consumers require asynchronous interaction. |
+| Approach          | Consider when                                             |
+| ----------------- | --------------------------------------------------------- |
+| HTTP resource API | Consumers interact with resources using HTTP semantics.   |
+| RPC               | Consumers invoke explicit typed operations.               |
+| GraphQL           | Consumers need flexible selection of related data.        |
+| Events            | Producers and consumers require asynchronous interaction. |
 
 Prefer existing protocols unless requirements justify a change.
 
@@ -21,26 +21,31 @@ Prefer existing protocols unless requirements justify a change.
 
 ## HTTP Semantics
 
-Respect method safety, idempotency, caching, and status semantics. GET retrieves a representation; POST submits data for processing; PUT replaces target state; PATCH applies partial modifications; DELETE removes the association with the target resource.
+Respect method safety, idempotency, caching, and status semantics. GET retrieves a representation;
+POST submits data for processing; PUT replaces target state; PATCH applies partial modifications;
+DELETE removes the association with the target resource.
 
 ## Reliability and Compatibility
 
-| Concern | Evaluate |
-| --- | --- |
-| Duplicate requests | Idempotency scope, concurrent retries, and side effects. |
-| Concurrent updates | Conflict detection and lost updates. |
-| Dependency failure | Timeouts, error propagation, and retry safety. |
-| Long-running operations | Status tracking and observable completion. |
-| Field removal, rename, or type change | Existing consumer dependencies and migration. |
-| New required request field | Existing requests that omit the field. |
-| Optional fields or new enum values | Strict parsing and exhaustive consumer handling. |
-| Error changes | Consumer retry and recovery behavior. |
+| Concern                               | Evaluate                                                 |
+| ------------------------------------- | -------------------------------------------------------- |
+| Duplicate requests                    | Idempotency scope, concurrent retries, and side effects. |
+| Concurrent updates                    | Conflict detection and lost updates.                     |
+| Dependency failure                    | Timeouts, error propagation, and retry safety.           |
+| Long-running operations               | Status tracking and observable completion.               |
+| Field removal, rename, or type change | Existing consumer dependencies and migration.            |
+| New required request field            | Existing requests that omit the field.                   |
+| Optional fields or new enum values    | Strict parsing and exhaustive consumer handling.         |
+| Error changes                         | Consumer retry and recovery behavior.                    |
 
-Do not assume additive changes are universally compatible or promise exactly-once execution without supporting guarantees.
+Do not assume additive changes are universally compatible or promise exactly-once execution without
+supporting guarantees.
 
 ## Verification
 
-Validate representative schemas, invalid inputs, authorization, duplicate requests, concurrent updates, and existing consumer compatibility. Use existing contract tests where available and label unexecuted checks.
+Validate representative schemas, invalid inputs, authorization, duplicate requests, concurrent
+updates, and existing consumer compatibility. Use existing contract tests where available and label
+unexecuted checks.
 
 ## Standards
 

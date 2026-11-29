@@ -12,8 +12,8 @@
 
 ### Quality attributes
 
-| Attribute | Requirement or target | Basis |
-| --- | --- | --- |
+| Attribute                                      | Requirement or target                         | Basis               |
+| ---------------------------------------------- | --------------------------------------------- | ------------------- |
 | <Availability, latency, security, scale, etc.> | <Measurable target or qualitative constraint> | <Evidence or owner> |
 
 ## Architecture and responsibilities
@@ -30,7 +30,8 @@
 
 ## Observability and deployment
 
-<Signals needed to operate the design; rollout, migration, resource, and environment considerations.>
+<Signals needed to operate the design; rollout, migration, resource, and environment
+considerations.>
 
 ## Alternatives and trade-offs
 

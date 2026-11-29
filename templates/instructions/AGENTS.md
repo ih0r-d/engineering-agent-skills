@@ -18,17 +18,20 @@
 
 ## Build and verification
 
-| Purpose | Command |
-| --- | --- |
-| Setup | `<verified setup command>` |
-| Build | `<verified build command>` |
-| Focused tests | `<verified focused test command>` |
-| Full checks | `<verified CI-equivalent command>` |
+| Purpose       | Command                            |
+| ------------- | ---------------------------------- |
+| Setup         | `<verified setup command>`         |
+| Build         | `<verified build command>`         |
+| Focused tests | `<verified focused test command>`  |
+| Full checks   | `<verified CI-equivalent command>` |
 
-Run applicable checks for the changed scope. Report failures and checks that could not be run; do not present them as passing.
+Run applicable checks for the changed scope. Report failures and checks that could not be run; do
+not present them as passing.
 
 ## Context and skills
 
-- Use relevant installed skills for their engineering workflows; follow this project's applicable conventions and authorization requirements.
-- Inspect relevant code and contracts first. Load additional documentation and skill resources only when needed.
+- Use relevant installed skills for their engineering workflows; follow this project's applicable
+  conventions and authorization requirements.
+- Inspect relevant code and contracts first. Load additional documentation and skill resources only
+  when needed.
 - Report material changes, verification evidence, and remaining risks.

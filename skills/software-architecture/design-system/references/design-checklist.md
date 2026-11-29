@@ -4,32 +4,33 @@ Use this checklist selectively according to the system's requirements and risk p
 
 ## Requirements
 
-| Area | Questions |
-| --- | --- |
-| Functional | What capabilities must the system provide? |
-| Workload | What traffic, data volume, and growth are expected? |
-| Performance | What latency and throughput targets apply? |
-| Availability | What interruptions can consumers tolerate? |
-| Recovery | What recovery time and data loss are acceptable? |
-| Security | What trust boundaries and access restrictions apply? |
-| Operations | What deployment, monitoring, and support capabilities exist? |
-| Cost | What infrastructure and maintenance constraints apply? |
+| Area         | Questions                                                    |
+| ------------ | ------------------------------------------------------------ |
+| Functional   | What capabilities must the system provide?                   |
+| Workload     | What traffic, data volume, and growth are expected?          |
+| Performance  | What latency and throughput targets apply?                   |
+| Availability | What interruptions can consumers tolerate?                   |
+| Recovery     | What recovery time and data loss are acceptable?             |
+| Security     | What trust boundaries and access restrictions apply?         |
+| Operations   | What deployment, monitoring, and support capabilities exist? |
+| Cost         | What infrastructure and maintenance constraints apply?       |
 
 Distinguish confirmed requirements from estimates and assumptions.
 
 ## Architecture Alternatives
 
-| Approach | Consider when |
-| --- | --- |
-| Modular monolith | Components can share deployment and operational boundaries. |
-| Distributed services | Independent scaling, ownership, or deployment provides measurable value. |
-| Synchronous communication | Consumers require an immediate response. |
-| Asynchronous communication | Processing can be deferred or workloads need decoupling. |
-| Relational storage | Transactions, constraints, and structured relationships are central. |
-| Non-relational storage | Access patterns or data models justify a different storage approach. |
-| Caching | Repeated reads or expensive computations justify consistency and invalidation costs. |
+| Approach                   | Consider when                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| Modular monolith           | Components can share deployment and operational boundaries.                          |
+| Distributed services       | Independent scaling, ownership, or deployment provides measurable value.             |
+| Synchronous communication  | Consumers require an immediate response.                                             |
+| Asynchronous communication | Processing can be deferred or workloads need decoupling.                             |
+| Relational storage         | Transactions, constraints, and structured relationships are central.                 |
+| Non-relational storage     | Access patterns or data models justify a different storage approach.                 |
+| Caching                    | Repeated reads or expensive computations justify consistency and invalidation costs. |
 
-These approaches are not mutually exclusive. Select them according to requirements rather than architectural trends.
+These approaches are not mutually exclusive. Select them according to requirements rather than
+architectural trends.
 
 ## Component Boundaries
 
@@ -42,30 +43,43 @@ These approaches are not mutually exclusive. Select them according to requiremen
 
 ## Reliability and Failure Handling
 
-| Scenario | Evaluate |
-| --- | --- |
-| Dependency failure | Timeouts, fallback behavior, and failure propagation. |
-| Transient failure | Bounded retries, backoff, and retry safety. |
-| Duplicate requests | Idempotency and duplicate processing. |
-| Partial failure | Consistency, compensation, and recovery. |
-| Resource exhaustion | Capacity limits, backpressure, and load shedding. |
-| Data loss | Backup, restoration, and recovery procedures. |
-| Deployment failure | Compatibility, rollback, and recovery boundaries. |
+| Scenario            | Evaluate                                              |
+| ------------------- | ----------------------------------------------------- |
+| Dependency failure  | Timeouts, fallback behavior, and failure propagation. |
+| Transient failure   | Bounded retries, backoff, and retry safety.           |
+| Duplicate requests  | Idempotency and duplicate processing.                 |
+| Partial failure     | Consistency, compensation, and recovery.              |
+| Resource exhaustion | Capacity limits, backpressure, and load shedding.     |
+| Data loss           | Backup, restoration, and recovery procedures.         |
+| Deployment failure  | Compatibility, rollback, and recovery boundaries.     |
 
 Apply only mechanisms justified by the identified failure scenarios.
 
 ### Distributed consistency choices
 
-- Keep a modular monolith when one deployment and transactional boundary meet ownership and scaling needs. A service boundary adds network failure, deployment coordination, observability, and data consistency work; independent deployment or ownership must justify that cost.
-- Identify the owner of each invariant and authoritative record. A bounded context is useful when domain language, rules, and change ownership actually differ; drawing a service boundary around every entity is not a design method.
-- When a database update and message publication must stay consistent, explicitly address the dual-write failure window. A transactional outbox can atomically record the state change and event for later delivery, but adds relay, duplicate delivery, ordering, retention, and operational work.
-- Assume an at-least-once delivery path can redeliver unless the contract proves otherwise. Make consumer effects idempotent using a stable event/operation identity and durable deduplication where required; do not assume a retry is safe merely because the request timed out.
-- Use bounded retries with backoff only for transient failures and idempotent operations. Coordinate timeout budgets across layers and avoid retry multiplication that overloads a failing dependency.
-- Evolve schemas and APIs so old and new consumers can coexist for the rollout window. Verify expand-and-contract steps and compatibility against deployed consumers before removing old fields or data.
+- Keep a modular monolith when one deployment and transactional boundary meet ownership and scaling
+  needs. A service boundary adds network failure, deployment coordination, observability, and data
+  consistency work; independent deployment or ownership must justify that cost.
+- Identify the owner of each invariant and authoritative record. A bounded context is useful when
+  domain language, rules, and change ownership actually differ; drawing a service boundary around
+  every entity is not a design method.
+- When a database update and message publication must stay consistent, explicitly address the
+  dual-write failure window. A transactional outbox can atomically record the state change and event
+  for later delivery, but adds relay, duplicate delivery, ordering, retention, and operational work.
+- Assume an at-least-once delivery path can redeliver unless the contract proves otherwise. Make
+  consumer effects idempotent using a stable event/operation identity and durable deduplication
+  where required; do not assume a retry is safe merely because the request timed out.
+- Use bounded retries with backoff only for transient failures and idempotent operations. Coordinate
+  timeout budgets across layers and avoid retry multiplication that overloads a failing dependency.
+- Evolve schemas and APIs so old and new consumers can coexist for the rollout window. Verify
+  expand-and-contract steps and compatibility against deployed consumers before removing old fields
+  or data.
 
-These patterns are options for specific consistency and failure requirements, not default prerequisites for distributed systems.
+These patterns are options for specific consistency and failure requirements, not default
+prerequisites for distributed systems.
 
-Further reading: [AWS transactional outbox pattern](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
+Further reading:
+[AWS transactional outbox pattern](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
 
 ## Security
 

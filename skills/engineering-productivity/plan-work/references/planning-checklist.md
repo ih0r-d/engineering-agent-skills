@@ -1,12 +1,12 @@
 # Implementation Planning Checklist
 
-| Stage | Evidence |
-| --- | --- |
-| Baseline | Current behavior, relevant tests, supported environment. |
-| Change | Affected entrypoints, contracts, data, configuration. |
-| Sequence | Dependencies, compatibility windows, reversible steps. |
-| Verification | Focused checks mapped to acceptance criteria. |
-| Recovery | Stop conditions and safe recovery for risky changes. |
+| Stage        | Evidence                                                 |
+| ------------ | -------------------------------------------------------- |
+| Baseline     | Current behavior, relevant tests, supported environment. |
+| Change       | Affected entrypoints, contracts, data, configuration.    |
+| Sequence     | Dependencies, compatibility windows, reversible steps.   |
+| Verification | Focused checks mapped to acceptance criteria.            |
+| Recovery     | Stop conditions and safe recovery for risky changes.     |
 
 ## Gotchas
 

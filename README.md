@@ -4,19 +4,26 @@
 [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-57534e)](https://agentskills.io/specification)
 [![Made in Ukraine 🇺🇦](https://img.shields.io/badge/Made%20in-Ukraine-FFD700?labelColor=0057B7)](CONTRIBUTING.md#project-values)
 
-Engineering workflows for specification-driven software delivery and evidence-based maintenance. Use each skill independently for requirements, technical decisions, implementation, verification, reliability, builds, releases, or deployment. Select technical references for the task and the project's actual stack.
+Engineering workflows for specification-driven software delivery and evidence-based maintenance. Use
+each skill independently for requirements, technical decisions, implementation, verification,
+reliability, builds, releases, or deployment. Select technical references for the task and the
+project's actual stack.
 
 [Get started](#quick-start) · [Skill catalog](#skill-catalog) · [Contributing](CONTRIBUTING.md)
 
 ## Quick Start
 
-Install skills for Codex or Claude Code with the bundled Python installer. It supports project and user installs, copy and relative symlink modes, and offline use from a local checkout. [Installation and client compatibility](docs/compatibility.md#python-installer)
+Install skills for Codex or Claude Code with the bundled Python installer. It supports project and
+user installs, copy and relative symlink modes, and offline use from a local checkout.
+[Installation and client compatibility](docs/compatibility.md#python-installer)
 
-After installing `review-code`, open your project in the client and ask it to review a change for regressions and missing verification.
+After installing `review-code`, open your project in the client and ask it to review a change for
+regressions and missing verification.
 
 ## Engineering workflow
 
-Start with the skill that matches the requested outcome. Combine workflows where the task crosses a boundary.
+Start with the skill that matches the requested outcome. Combine workflows where the task crosses a
+boundary.
 
 ```mermaid
 flowchart LR
@@ -29,6 +36,8 @@ flowchart LR
 ```
 
 ## Skill catalog
+
+<!-- prettier-ignore-start -->
 
 <!-- BEGIN GENERATED SKILL CATALOG -->
 
@@ -47,12 +56,20 @@ flowchart LR
 
 <!-- END GENERATED SKILL CATALOG -->
 
+<!-- prettier-ignore-end -->
+
 ## Development and distribution
 
-This repository is the canonical source for skills, references, validation, versions, and portable ZIP artifacts. Native installation and distribution are planned for [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace). [Versioning](docs/versioning.md) · [Packaging](docs/packaging.md) · [Releases](docs/releases.md)
+This repository is the canonical source for skills, references, validation, versions, and portable
+ZIP artifacts. Native installation and distribution are planned for
+[ih0r-d/marketplace](https://github.com/ih0r-d/marketplace). [Versioning](docs/versioning.md) ·
+[Packaging](docs/packaging.md) · [Releases](docs/releases.md)
 
-With maintainer dependencies available, run `UV_OFFLINE=1 task ci` for offline validation and `task eval:check` for deterministic evaluation checks. Verify actual agent behavior in ordinary engineering work. [Contributing](CONTRIBUTING.md) · [Evaluation guide](evals/README.md)
+With maintainer dependencies available, run `UV_OFFLINE=1 task ci` for offline validation and
+`task eval:check` for deterministic evaluation checks. Verify actual agent behavior in ordinary
+engineering work. [Contributing](CONTRIBUTING.md) · [Evaluation guide](evals/README.md)
 
 ## License
 
-There is no `LICENSE` file and no license has been selected. Consult the maintainers before reusing or redistributing the source.
+There is no `LICENSE` file and no license has been selected. Consult the maintainers before reusing
+or redistributing the source.

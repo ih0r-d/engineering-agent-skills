@@ -1,12 +1,12 @@
 # Task Decomposition Checklist
 
-| Concern | Check |
-| --- | --- |
-| Slice | One coherent outcome with a clear boundary. |
-| Acceptance | Observable completion and relevant failure conditions. |
-| Dependencies | Explicit prerequisites and integration points. |
-| Risk | Isolate uncertainty into discovery work when necessary. |
-| Coverage | Trace all items back to the approved objective. |
+| Concern      | Check                                                   |
+| ------------ | ------------------------------------------------------- |
+| Slice        | One coherent outcome with a clear boundary.             |
+| Acceptance   | Observable completion and relevant failure conditions.  |
+| Dependencies | Explicit prerequisites and integration points.          |
+| Risk         | Isolate uncertainty into discovery work when necessary. |
+| Coverage     | Trace all items back to the approved objective.         |
 
 ## Gotchas
 
