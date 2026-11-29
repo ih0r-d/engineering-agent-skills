@@ -26,10 +26,10 @@ When preparing a release, check the applicable toolkit and skill release baselin
 ## Verify changes
 
 Run `task ci` from the root with Python 3.11+, Task, uv, Bash, ShellCheck, actionlint, zizmor,
-Lychee, and Gitleaks 8.30.0 available. Release notes and changelog generation use git-cliff 2.14.2.
-Add a focused regression test for changed behavior. For installer changes, exercise copy and symlink
-installation and removal on disposable targets. Verify discovery and activation manually in affected
-clients when those behaviors change.
+Lychee, and Gitleaks 8.30.0 available. Changelog generation and its integration tests use git-cliff
+2.14.2. Add a focused regression test for changed behavior. For installer changes, exercise copy and
+symlink installation and removal on disposable targets. Verify discovery and activation manually in
+affected clients when those behaviors change.
 [Manual skill verification](evals/README.md#manual-skill-verification) ·
 [Release tooling](docs/releases.md)
 
@@ -56,7 +56,8 @@ detects a secret. A detection needs maintainer review. Share only redacted detai
 exposed credential through its owner. [Gitleaks documentation](https://github.com/gitleaks/gitleaks)
 
 `task validate:spec` uses the official validator pinned to an upstream commit and the checked-in
-dependency lock. The first setup needs GitHub and PyPI access or locally available locked
+dependency lock. Local tasks default to `.cache/uv` in the checkout and honor an explicit
+`UV_CACHE_DIR`. The first setup needs GitHub and PyPI access or locally available locked
 dependencies. With the maintainer tools and dependencies available, `UV_OFFLINE=1 task ci` runs the
 complete suite offline. Hosted CI runs installer regressions on Linux and macOS and verifies
 analyzer downloads by checksum. [Validator configuration](tooling/spec/pyproject.toml) ·
