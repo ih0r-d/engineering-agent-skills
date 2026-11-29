@@ -23,3 +23,5 @@ Make variants.
 
 Sources: [GNU Make manual](https://www.gnu.org/software/make/manual/make.html),
 [GNU Make recipe execution](https://www.gnu.org/software/make/manual/html_node/Execution.html)
+
+[GNU Make manual](https://www.gnu.org/software/make/manual/)
