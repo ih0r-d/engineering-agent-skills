@@ -15,9 +15,10 @@ import time
 
 import changelog
 import package_skills as packaging
+import release_candidate
 import versioning
 from github_release import GitHub, GitHubError, RETRY_DELAYS, SHA
-from release_plan import Plan, Target, plan_for_revision, target_from_tag
+from release_plan import Plan, Target, plan_for_revision, target_from_tag, verify_main_revision
 from skills import SkillError, version_parts
 
 ASSETS = "assets"
@@ -190,7 +191,8 @@ def published_before(target: Target, commit: str, history: History) -> Published
     return max(candidates, key=lambda entry: entry[0])[1] if candidates else None
 
 
-def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> str:
+def release_notes(plan: Plan, target: Target, history: History, sums: Path,
+                  prepared: release_candidate.Candidate | None = None) -> str:
     lines = [f"<!-- engineering-agent-skills-release {plan.commit} {file_digest(sums)[1]} -->", "",
              f"# {target.title}", "", f"Source commit `{plan.commit}`.", ""]
     baseline = published_before(target, plan.commit, history)
@@ -207,13 +209,10 @@ def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> s
         lines.append("Independent skill release.")
 
     lines.extend(["", "## Changes", ""])
-    if baseline is None:
-        lines.extend(["Initial release for this target.", ""])
+    if prepared:
+        lines.append(prepared.changes[target.tag])
     else:
-        lines.extend([f"Since `{baseline.commit}`:", ""])
-    changes = changelog.render_changes(plan.commit, baseline.commit if baseline else None, skill=target.skill,
-                                       path=plan.snapshot.packages[target.skill].path if target.skill else "")
-    lines.append(changes or "No Conventional Commits in the relevant history.")
+        lines.append(release_candidate.changes_for(target, plan.commit, plan.snapshot, history))
     lines.extend(["", "## Verify the artifacts", "",
                   "Download the ZIP, `manifest.json`, and `SHA256SUMS` into one directory. Run "
                   "`sha256sum --check SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS).",
@@ -224,7 +223,9 @@ def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> s
 
 def prepare(plan: Plan, remote: GitHub, output: Path) -> None:
     history = released_history(remote)
-    check_plan(plan, history, remote.tag_commit, require_tags=plan.publish)
+    prepared = release_candidate.verify(plan, history, regenerate=True)
+    check_plan(plan, history, lambda tag: remote.tag_commit(tag, annotated=True), require_tags=plan.publish)
+    notes_history = release_candidate.frozen_history(prepared, history) if prepared else history
     if output.exists():
         raise SkillError("Choose a new output directory for the release bundle")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -237,8 +238,29 @@ def prepare(plan: Plan, remote: GitHub, output: Path) -> None:
                                    [target.skill] if target.skill else [])
             packaging.build_batch(batch, assets)
             packaging.verify_batch(assets, plan.commit)
-            (directory / NOTES).write_text(release_notes(plan, target, history, assets / packaging.SUMS), encoding="utf-8")
+            notes = release_notes(plan, target, notes_history, assets / packaging.SUMS, prepared)
+            (directory / NOTES).write_text(notes, encoding="utf-8")
         stage.rename(output)
+
+
+def step_summary(lines: list[str]) -> None:
+    if destination := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(destination).open("a", encoding="utf-8") as stream:
+            stream.write("\n".join(lines) + "\n")
+
+
+def bundle_summary(plan: Plan, directory: Path, status: str) -> None:
+    mode = ("combined" if any(target.skill for target in plan.targets) else "toolkit"
+            ) if any(target.skill is None for target in plan.targets) else "skills"
+    lines = ["## Release bundle", "", f"Mode: **{mode}**. Source: `{plan.commit}`.", "", status, "",
+             "| Release tag | Version | ZIP size (bytes) | SHA-256 |",
+             "| --- | --- | --- | --- |"]
+    for target in plan.targets:
+        path = directory / target.directory / ASSETS / target.zip_name
+        size, digest = file_digest(path)
+        lines.append(f"| `{target.tag}` | {target.version} | {size} | `{digest}` |")
+    lines.extend(["", "Each target includes release notes, a manifest, and SHA256SUMS."])
+    step_summary(lines)
 
 
 def bundle_files(plan: Plan, output: Path) -> dict[Target, dict[str, tuple[int, str]]]:
@@ -270,14 +292,32 @@ def authorize(plan: Plan, env: dict[str, str], remote: GitHub) -> str:
         raise SkillError("Configure required reviewers on the release-publication environment")
     branch, tip, protected = remote.default_branch()
     workflow = env.get("GITHUB_SHA", "")
-    if not protected or env.get("GITHUB_REF") != f"refs/heads/{branch}" or not SHA.fullmatch(workflow):
+    if (branch != "main" or not protected or env.get("GITHUB_REF") != f"refs/heads/{branch}"
+            or not SHA.fullmatch(workflow)):
         raise SkillError("Dispatch publication from the protected default branch")
     for commit in {plan.commit, workflow}:
         try:
-            versioning.git("merge-base", "--is-ancestor", commit, tip)
+            verify_main_revision(commit, tip)
         except SkillError as error:
             raise SkillError("The source and workflow must be reachable from the protected default branch tip") from error
     return branch
+
+
+def verify_prepared_bundle(plan: Plan, history: History, output: Path) -> release_candidate.Candidate:
+    prepared = release_candidate.verify(plan, history)
+    if prepared:
+        frozen = release_candidate.frozen_history(prepared, history)
+        for target in plan.targets:
+            directory = output / target.directory
+            expected = release_notes(plan, target, frozen, directory / ASSETS / packaging.SUMS, prepared)
+            if (directory / NOTES).read_text(encoding="utf-8") != expected:
+                raise SkillError(f"Release notes for {target.tag} disagree with the prepared changelog")
+    return prepared
+
+
+def check_note_body(record: dict, notes: Path, tag: str) -> None:
+    if record["body"].strip() != notes.read_text(encoding="utf-8").strip():
+        raise SkillError(f"Release notes for {tag} differ from the prepared changelog. Existing release preserved.")
 
 
 def inspect_release_metadata(record: dict, target: Target, commit: str,
@@ -341,7 +381,8 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
     branch = authorize(plan, env, remote)
     expected = bundle_files(plan, output)
     history = released_history(remote)
-    check_plan(plan, history, remote.tag_commit, require_tags=True)
+    prepared = verify_prepared_bundle(plan, history, output)
+    check_plan(plan, history, lambda tag: remote.tag_commit(tag, annotated=True), require_tags=True)
 
     # Inspect every existing release before creating or changing any draft.
     pending = {}
@@ -355,19 +396,23 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
             record = remote.release(release_id)
         if record is not None:
             inspect_release(record, target, plan.commit, expected[target], remote)
+            if prepared:
+                check_note_body(record, output / target.directory / NOTES, target.tag)
         if record is None or record["draft"]:
             pending[target] = record
 
     staged = {}
     for target, record in pending.items():
         directory = output / target.directory
-        if remote.tag_commit(target.tag) != plan.commit:
+        if remote.tag_commit(target.tag, annotated=True) != plan.commit:
             raise SkillError(f"Approved tag {target.tag} changed before draft preparation")
         if record is None:
             record = create_draft(remote, target, plan.commit, directory / NOTES)
             inspect_release_metadata(record, target, plan.commit, expected[target])
         record = remote.release(record["id"])
         missing = inspect_release(record, target, plan.commit, expected[target], remote)
+        if prepared:
+            check_note_body(record, directory / NOTES, target.tag)
         if not record["draft"]:
             continue
         release_id = record["id"]
@@ -386,10 +431,12 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
         wait_for_assets(remote, target, plan, expected[target], release_id, target.filenames)
     for target, release_id in staged.items():
         current = remote.release(release_id)
-        if remote.tag_commit(target.tag) != plan.commit:
+        if remote.tag_commit(target.tag, annotated=True) != plan.commit:
             raise SkillError(f"Approved tag {target.tag} changed before publication")
         if inspect_release(current, target, plan.commit, expected[target], remote):
             raise SkillError(f"Draft release {target.tag} changed before publication")
+        if prepared:
+            check_note_body(current, output / target.directory / NOTES, target.tag)
         if current["draft"]:
             print(f"Publishing {target.tag} (release ID {release_id})", flush=True)
             try:
@@ -417,29 +464,47 @@ def main() -> int:
         env = dict(os.environ)
         plan = plan_from_env(env)
         if args.command == "resolve":
+            if env.get("GITHUB_ACTIONS") == "true":
+                remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
+                verify_release_source(plan, remote)
             print(plan.commit)
         elif args.command == "verify":
             bundle_files(plan, args.bundle)
             if args.authorize:
                 remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
                 authorize(plan, env, remote)
-                check_plan(plan, released_history(remote), remote.tag_commit, require_tags=True)
+                history = released_history(remote)
+                verify_prepared_bundle(plan, history, args.bundle)
+                check_plan(plan, history, lambda tag: remote.tag_commit(tag, annotated=True), require_tags=True)
             print(f"Verified {len(plan.targets)} release batches from {plan.commit}")
         else:
             remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
             if args.command == "prepare":
-                prepare(plan, remote, packaging.output_directory(args.bundle))
+                verify_release_source(plan, remote)
+                directory = packaging.output_directory(args.bundle)
+                prepare(plan, remote, directory)
                 print(f"Prepared {', '.join(target.tag for target in plan.targets)} from {plan.commit}")
+                bundle_summary(plan, directory, "Artifact and preparation verification passed. No releases changed.")
             else:
                 publish(plan, remote, args.bundle, env)
                 print(f"Publication complete for {', '.join(target.tag for target in plan.targets)}")
+                bundle_summary(plan, args.bundle, "Publication complete. Existing matching releases were preserved.")
     except (SkillError, OSError, ValueError, RuntimeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
+        step_summary(["Release stopped. Check the job log, tags, and draft state before retrying."])
         return 2
     except (KeyError, TypeError, AttributeError):
         print("ERROR: Incomplete GitHub release or repository metadata", file=sys.stderr)
+        step_summary(["Release stopped because GitHub metadata could not be verified. Inspect the run before retrying."])
         return 2
     return 0
+
+
+def verify_release_source(plan: Plan, remote: GitHub) -> None:
+    branch, tip, protected = remote.default_branch()
+    if branch != "main" or not protected:
+        raise SkillError("The release source must belong to the protected default branch main")
+    verify_main_revision(plan.commit, tip)
 
 
 if __name__ == "__main__":

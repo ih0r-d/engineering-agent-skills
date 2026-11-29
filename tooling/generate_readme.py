@@ -21,10 +21,14 @@ def markdown_cell(value: str) -> str:
     return value.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ").strip()
 
 
+def development_version(catalog: dict[str, Any]) -> str:
+    return f"**Development version:** `{catalog['version']}`"
+
+
 def render_catalog(catalog: dict[str, Any], inventory: dict[str, int]) -> str:
     script_label = "script" if inventory["scripts"] == 1 else "scripts"
     lines = [
-        f"**Development version:** `{catalog['version']}`",
+        development_version(catalog),
         "",
         f"**Inventory:** {inventory['skills']} skills · {inventory['categories']} categories · "
         f"{inventory['references']} references · {inventory['assets']} assets · "

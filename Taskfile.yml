@@ -149,13 +149,18 @@ tasks:
     cmds:
       - python3 -B tooling/release_tags.py delete {{.CLI_ARGS}}
 
+  release:prepare:preview:
+    desc: Preview release versions and changelog against verified GitHub release history
+    cmds:
+      - python3 -B tooling/release_prepare.py preview {{.CLI_ARGS}}
+
   changelog:generate:
-    desc: Generate the toolkit changelog from published release history
+    desc: Regenerate the prepared changelog or render legacy published toolkit history
     cmds:
       - python3 -B tooling/changelog.py {{.CLI_ARGS}}
 
   changelog:check:
-    desc: Check the toolkit changelog against published release history
+    desc: Check the changelog against verified release history
     cmds:
       - python3 -B tooling/changelog.py --check {{.CLI_ARGS}}
 

@@ -44,7 +44,7 @@ class FakeGitHub:
     def has_release_reviewers(self) -> bool:
         return self.reviewers
 
-    def tag_commit(self, tag: str) -> str | None:
+    def tag_commit(self, tag: str, *, annotated: bool = False) -> str | None:
         return self.tags.get(tag)
 
     def releases(self) -> list[dict]:
@@ -112,6 +112,11 @@ class ReleaseTests(unittest.TestCase):
         renderer = patch.object(release.changelog, "render_changes", return_value="")
         renderer.start()
         self.addCleanup(renderer.stop)
+        # These fixtures exercise historic bundles and the existing publication
+        # protocol. The merged-preparation gate is exercised end-to-end separately.
+        gate = patch.object(release.release_candidate, "verify", return_value=None)
+        gate.start()
+        self.addCleanup(gate.stop)
         self.git_env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                         "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0"}
         self.git("init", "-q")
@@ -545,10 +550,20 @@ class GitHubProtocolTests(unittest.TestCase):
         ref = {"ref": "refs/tags/" + target, "object": {"type": "tag", "sha": "a" * 40}}
         tag = {"object": {"type": "commit", "sha": "b" * 40}}
         with patch.object(self.remote, "request", side_effect=[ref, tag]):
-            self.assertEqual("b" * 40, self.remote.tag_commit(target))
+            self.assertEqual("b" * 40, self.remote.tag_commit(target, annotated=True))
+        lightweight = ref | {"object": tag["object"]}
+        with patch.object(self.remote, "request", return_value=lightweight):
+            with self.assertRaisesRegex(skills.SkillError, "must be annotated"):
+                self.remote.tag_commit(target, annotated=True)
         with patch.object(self.remote, "request", return_value=ref):
             with self.assertRaisesRegex(skills.SkillError, "exact tag"):
                 self.remote.tag_commit("beta/v0.1.0")
+
+    def test_pull_listing_scopes_and_encodes_head_filter(self) -> None:
+        with patch.object(self.remote, "request", return_value=[]) as request:
+            self.assertEqual([], self.remote.preparation_pulls("release/prepare"))
+        owner = self.remote.repository.split("/")[0]
+        request.assert_called_once_with(f"/pulls?state=open&head={owner}%3Arelease%2Fprepare&per_page=100&page=1")
 
     def test_create_requires_exact_existing_tag_and_captures_rest_response(self) -> None:
         with patch.object(self.remote, "tag_commit", return_value=None):
