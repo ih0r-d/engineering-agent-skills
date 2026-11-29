@@ -25,6 +25,9 @@ on:
       approved_tags:
         description: Exact comma-separated list of existing tags approved for publication
         type: string
+      recover_drafts:
+        description: Optional comma-separated tag=ID pairs for drafts confirmed by a maintainer
+        type: string
       attest:
         description: Request GitHub build attestations for published ZIPs (dispatch commit only)
         type: boolean
@@ -43,6 +46,7 @@ env:
   RELEASE_ALL_SKILLS: ${{ inputs.all_skills }}
   RELEASE_PUBLISH: ${{ inputs.publish }}
   RELEASE_APPROVED_TAGS: ${{ inputs.approved_tags }}
+  RELEASE_RECOVER_DRAFTS: ${{ inputs.recover_drafts }}
   RELEASE_ATTEST: ${{ inputs.attest }}
   RELEASE_PUBLICATION_ENABLED: ${{ vars.RELEASE_PUBLICATION_ENABLED }}
 

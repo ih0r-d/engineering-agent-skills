@@ -10,10 +10,11 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import time
 
 import package_skills as packaging
 import versioning
-from github_release import GitHub, SHA
+from github_release import GitHub, GitHubError, RETRY_DELAYS, SHA
 from skills import PRODUCT_NAME, SkillError, valid_name, version_parts
 
 ASSETS = "assets"
@@ -106,7 +107,20 @@ def plan_from_env(env: dict[str, str]) -> Plan:
     expected = {target.tag for target in targets} if publish else set()
     if approved != expected:
         raise SkillError(f"Approved tags must match the requested publication exactly: {', '.join(sorted(expected)) or '(none)'}")
+    recovery_ids(env, expected)
     return Plan(commit, snapshot, targets, publish)
+
+
+def recovery_ids(env: dict[str, str], approved: set[str]) -> dict[str, int]:
+    result = {}
+    for entry in csv(env.get("RELEASE_RECOVER_DRAFTS", ""), "Draft recovery IDs"):
+        tag, _, release_id = entry.partition("=")
+        if tag not in approved or tag in result or not re.fullmatch(r"[1-9][0-9]{0,17}", release_id):
+            raise SkillError("Draft recovery IDs must use approved tag=ID pairs with positive numeric IDs")
+        result[tag] = int(release_id)
+    if len(result) != len(set(result.values())):
+        raise SkillError("Each draft recovery ID must be used at most once")
+    return result
 
 
 def target_from_tag(tag: str) -> Target | None:
@@ -292,7 +306,7 @@ def bundle_files(plan: Plan, output: Path) -> dict[Target, dict[str, tuple[int, 
     return result
 
 
-def authorize(plan: Plan, env: dict[str, str], remote: GitHub) -> None:
+def authorize(plan: Plan, env: dict[str, str], remote: GitHub) -> str:
     if (not plan.publish or env.get("RELEASE_PUBLICATION_ENABLED") != "true"
             or env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"):
         raise SkillError("Publication requires an authorized manual run and the enabled repository gate")
@@ -307,14 +321,21 @@ def authorize(plan: Plan, env: dict[str, str], remote: GitHub) -> None:
             versioning.git("merge-base", "--is-ancestor", commit, tip)
         except SkillError as error:
             raise SkillError("The source and workflow must be reachable from the protected default branch tip") from error
+    return branch
+
+
+def inspect_release_metadata(record: dict, target: Target, commit: str,
+                             expected: dict[str, tuple[int, str]]) -> None:
+    if (type(record.get("id")) is not int or record["id"] <= 0
+            or record.get("tag_name") != target.tag or type(record.get("draft")) is not bool
+            or record.get("prerelease") is not False
+            or marker(record.get("body"), target.tag) != (commit, expected[packaging.SUMS][1])):
+        raise SkillError(f"Release {target.tag} does not match this verified bundle")
 
 
 def inspect_release(record: dict, target: Target, commit: str, expected: dict[str, tuple[int, str]],
                     remote: GitHub) -> set[str]:
-    if (record.get("tag_name") != target.tag or type(record.get("draft")) is not bool
-            or record.get("prerelease") is not False
-            or marker(record.get("body"), target.tag) != (commit, expected[packaging.SUMS][1])):
-        raise SkillError(f"Release {target.tag} does not match this verified bundle")
+    inspect_release_metadata(record, target, commit, expected)
     files = asset_digests(remote.assets(record["id"]))
     if any(expected.get(name) != value for name, value in files.items()):
         raise SkillError(f"Conflicting release assets for {target.tag}. Existing assets are preserved.")
@@ -324,16 +345,58 @@ def inspect_release(record: dict, target: Target, commit: str, expected: dict[st
     return missing
 
 
+def create_draft(remote: GitHub, target: Target, commit: str, notes: Path) -> dict:
+    try:
+        record = remote.create_draft(target.tag, commit, target.title, notes)
+    except GitHubError as error:
+        if not error.transient and error.status != 422:
+            raise
+        # The server may have created the draft even when the response was lost.
+        # Reconcile by reading only. Never replay a draft creation POST.
+        for delay in (*RETRY_DELAYS, None):
+            matches = [record for record in remote.releases() if record.get("tag_name") == target.tag]
+            if len(matches) > 1:
+                raise SkillError(f"Multiple releases match {target.tag}. Inspect them before retrying.") from error
+            if matches:
+                return matches[0]
+            if delay is not None:
+                time.sleep(delay)
+        raise SkillError(f"Draft creation outcome is unknown for {target.tag}. "
+                         "Inspect GitHub Releases and supply its release ID if present before retrying.") from error
+    if (not isinstance(record, dict) or type(record.get("id")) is not int
+            or record.get("tag_name") != target.tag or record.get("draft") is not True):
+        raise SkillError(f"Unexpected draft creation response for {target.tag}. Inspect it before retrying.")
+    print(f"Created draft {target.tag} (release ID {record['id']})", flush=True)
+    return record
+
+
+def wait_for_assets(remote: GitHub, target: Target, plan: Plan, expected: dict[str, tuple[int, str]],
+                    release_id: int, required: set[str]) -> dict:
+    for delay in (*RETRY_DELAYS, None):
+        record = remote.release(release_id)
+        if not (inspect_release(record, target, plan.commit, expected, remote) & required):
+            return record
+        if delay is not None:
+            time.sleep(delay)
+    raise SkillError(f"Release {target.tag} (ID {release_id}) is missing verified assets. Inspect it before retrying.")
+
+
 def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> None:
-    authorize(plan, env, remote)
+    branch = authorize(plan, env, remote)
     expected = bundle_files(plan, output)
     history = released_history(remote)
     check_plan(plan, history, remote, require_tags=True)
 
     # Inspect every existing release before creating or changing any draft.
     pending = {}
+    recovery = recovery_ids(env, {target.tag for target in plan.targets})
     for target in plan.targets:
         record = history.releases.get(target.tag)
+        if target.tag in recovery:
+            release_id = recovery[target.tag]
+            if record is not None and record["id"] != release_id:
+                raise SkillError(f"Recovery ID conflicts with the listed release for {target.tag}")
+            record = remote.release(release_id)
         if record is not None:
             inspect_release(record, target, plan.commit, expected[target], remote)
         if record is None or record["draft"]:
@@ -345,24 +408,26 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
         if remote.tag_commit(target.tag) != plan.commit:
             raise SkillError(f"Approved tag {target.tag} changed before draft preparation")
         if record is None:
-            remote.create_draft(target.tag, plan.commit, target.title, directory / NOTES)
-            matches = [item for item in remote.releases() if item.get("tag_name") == target.tag]
-            if len(matches) != 1 or matches[0].get("draft") is not True:
-                raise SkillError(f"Could not confirm the new draft for {target.tag}")
-            record = matches[0]
-        else:
-            record = remote.release(record["id"])
+            record = create_draft(remote, target, plan.commit, directory / NOTES)
+            inspect_release_metadata(record, target, plan.commit, expected[target])
+        record = remote.release(record["id"])
         missing = inspect_release(record, target, plan.commit, expected[target], remote)
         if not record["draft"]:
             continue
-        if missing:
-            remote.upload(target.tag, [directory / ASSETS / name for name in sorted(missing)])
-        staged[target] = record["id"]
+        release_id = record["id"]
+        print(f"Staging {target.tag} (release ID {release_id}, {len(missing)} missing assets)", flush=True)
+        for name in sorted(missing):
+            try:
+                remote.upload(release_id, directory / ASSETS / name)
+            except GitHubError as error:
+                if not error.transient and error.status != 422:
+                    raise
+                wait_for_assets(remote, target, plan, expected[target], release_id, {name})
+        staged[target] = release_id
 
     # Verify every draft is complete before making any release public.
     for target, release_id in staged.items():
-        if inspect_release(remote.release(release_id), target, plan.commit, expected[target], remote):
-            raise SkillError(f"Draft release {target.tag} is missing verified assets")
+        wait_for_assets(remote, target, plan, expected[target], release_id, target.filenames)
     for target, release_id in staged.items():
         current = remote.release(release_id)
         if remote.tag_commit(target.tag) != plan.commit:
@@ -370,9 +435,16 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
         if inspect_release(current, target, plan.commit, expected[target], remote):
             raise SkillError(f"Draft release {target.tag} changed before publication")
         if current["draft"]:
-            final = remote.publish(release_id, latest=target.skill is None)
+            print(f"Publishing {target.tag} (release ID {release_id})", flush=True)
+            try:
+                final = remote.publish(release_id, latest=target.skill is None, branch=branch)
+            except GitHubError as error:
+                if not error.transient:
+                    raise
+                final = remote.release(release_id)
             if final.get("draft") is not False or final.get("id") != release_id or final.get("tag_name") != target.tag:
-                raise SkillError(f"Could not confirm publication of {target.tag}. Inspect it before retrying.")
+                raise SkillError(f"Could not confirm publication of {target.tag} (ID {release_id}). Inspect it before retrying.")
+            inspect_release(final, target, plan.commit, expected[target], remote)
 
 
 def main() -> int:
