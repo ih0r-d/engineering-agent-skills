@@ -100,6 +100,7 @@ class Package:
 class Snapshot:
     catalog: dict[str, Any]
     packages: dict[str, Package]
+    catalog_file: tuple[str, bytes] | None = None
 
 
 def baseline_snapshot(revision: str) -> tuple[str, Snapshot]:
@@ -108,13 +109,17 @@ def baseline_snapshot(revision: str) -> tuple[str, Snapshot]:
     except skills.SkillError as error:
         raise skills.SkillError(f"Cannot resolve baseline {revision!r}. Choose a local Git commit, branch, or tag.") from error
     try:
-        catalog = skills.parse_catalog(git("show", f"{commit}:catalog.json"), allow_legacy=True)
+        catalog_bytes = git("show", f"{commit}:catalog.json")
+        catalog = skills.parse_catalog(catalog_bytes, allow_legacy=True)
         tree = {}
-        for record in git("ls-tree", "-rz", commit, "--", "skills").split(b"\0"):
+        for record in git("ls-tree", "-rz", commit, "--", "catalog.json", "skills").split(b"\0"):
             if record:
                 metadata, path = record.split(b"\t", 1)
                 mode, _, oid = metadata.decode().split()
                 tree[os.fsdecode(path)] = (mode, oid)
+        catalog_mode = tree.get("catalog.json", (None, None))[0]
+        if catalog_mode not in {"100644", "100755"}:
+            raise skills.SkillError("Expected catalog.json to be a committed regular file")
 
         packages = {}
         for category, entry in skills.catalog_entries(catalog):
@@ -129,7 +134,7 @@ def baseline_snapshot(revision: str) -> tuple[str, Snapshot]:
             packages[name] = Package(path, entry["version"], files)
     except skills.SkillError as error:
         raise skills.SkillError(f"Cannot read baseline {revision!r}: {error}") from error
-    return commit, Snapshot(catalog, packages)
+    return commit, Snapshot(catalog, packages, (catalog_mode, catalog_bytes))
 
 
 def validate_layout(catalog: dict[str, Any]) -> None:
@@ -236,7 +241,7 @@ def check_released(toolkit_base: str | None, skill_bases: dict[str, str], curren
         issues.extend(f"{toolkit_base}: {issue}" for issue in released_toolkit_issues(baselines[toolkit_base], current))
     for name, revision in sorted(skill_bases.items()):
         if name not in current.packages:
-            issues.append(f"{name}: unknown skill in the working tree")
+            issues.append(f"{name}: unknown skill in the candidate catalog")
         elif name not in baselines[revision].packages:
             issues.append(f"{name}: no skill in released baseline {revision!r}")
         else:
@@ -251,6 +256,7 @@ def create_parser() -> argparse.ArgumentParser:
     commands.add_parser("show", help="Print the current toolkit version")
     commands.add_parser("list", help="List skill IDs and versions in catalog order")
     check = commands.add_parser("check", help="Validate catalog metadata and optionally check released baselines")
+    check.add_argument("--rev", metavar="REV", help="Check a committed candidate instead of the working tree")
     check.add_argument("--toolkit-base", metavar="REV", help="Compare against an explicitly released toolkit revision")
     check.add_argument("--skill-base", action="append", default=[], metavar="ID=REV",
                        help="Compare one skill against its explicitly released revision. Repeat for multiple skills.")
@@ -275,21 +281,28 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{prefix}{name}: {before} -> {after}")
             return 0
 
-        catalog = skills.read_catalog()
+        candidate = None
+        if args.command == "check" and args.rev is not None:
+            _, candidate = baseline_snapshot(args.rev)
+            if candidate.catalog["version"] is None:
+                raise skills.SkillError("Candidate revision has no version metadata. Choose a versioned commit.")
+        catalog = candidate.catalog if candidate is not None else skills.read_catalog()
         if args.command == "show":
             print(catalog["version"])
         elif args.command == "list":
             for _, entry in skills.catalog_entries(catalog):
                 print(f"{entry['id']}\t{entry['version']}")
         else:
-            validate_layout(catalog)
+            if candidate is None:
+                validate_layout(catalog)
             if args.command == "diff":
                 commit, baseline = baseline_snapshot(args.base)
                 print(json.dumps(compare(commit, baseline, working_snapshot(catalog)), indent=2))
             else:
                 skill_bases = selected_baselines(args.skill_base)
                 if args.toolkit_base is not None or skill_bases:
-                    issues = check_released(args.toolkit_base, skill_bases, working_snapshot(catalog))
+                    current = candidate if candidate is not None else working_snapshot(catalog)
+                    issues = check_released(args.toolkit_base, skill_bases, current)
                     if issues:
                         print("\n".join(f"FAIL: {issue}" for issue in issues), file=sys.stderr)
                         return 1
