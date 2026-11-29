@@ -27,6 +27,10 @@ description: Implement an approved feature or intentional change to software beh
    affected callers warrant it. Distinguish regressions, baseline failures, and unverified
    conditions.
 
+Work directly from approved criteria and relevant architecture decisions when they exist. For small
+changes, verify the agreed behavior directly without creating a separate specification, design, or
+plan.
+
 ## Reference selection
 
 | Reference                                                            | Load when                                                                                |

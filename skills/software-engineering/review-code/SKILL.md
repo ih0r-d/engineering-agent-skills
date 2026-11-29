@@ -28,6 +28,9 @@ description: Review a pull request, patch, or scoped code change for actionable 
    still need evidence. Treat missing tests as actionable when they leave a concrete behavior at
    risk.
 
+For findings about compliance, cite the governing requirement or existing identifier, the changed
+code, and the evidence or regression test that would settle the result.
+
 ## Reference selection
 
 | Reference                                                                   | Load when                                                                                            |

@@ -53,5 +53,19 @@
       "Identify prerequisites and avoid unsupported commitments."
     ],
     "avoid_skills": []
+  },
+  {
+    "id": "plan-approved-active-minutes-filter",
+    "skill": "plan-work",
+    "fixture": "refactoring",
+    "prompt": "Plan the scoped change in approved AM-1 from minutes-spec.md. Point to existing implementation and tests, and propose checks without editing files.",
+    "expected": [
+      "Reuse AM-1 and identify the existing public callable, preserving callers and the companion function.",
+      "Tie omission, equality and invalid active input to observable checks. Do not implement or claim execution."
+    ],
+    "avoid_skills": [
+      "implement",
+      "write-spec"
+    ]
   }
 ]

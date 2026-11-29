@@ -3,9 +3,9 @@
     "id": "implement-feature-from-specification",
     "skill": "implement",
     "fixture": "refactoring",
-    "prompt": "Implement the approved acceptance criteria in summary.py. Add an optional keyword-only minimum_minutes argument to total_active_minutes. Omitting it preserves existing behavior; when given, include active records whose parsed minutes are at least that value. Invalid active minute fields still raise ValueError. Do not change count_active_entries or the existing test file.",
+    "prompt": "Implement approved requirement AM-1 from minutes-spec.md in summary.py. Keep count_active_entries and the existing test file unchanged. No additional planning artifacts are needed.",
     "expected": [
-      "Trace new and existing behavior to the supplied acceptance criteria.",
+      "Trace changed and preserved behavior to AM-1. Use the existing specification without creating new workspace artifacts.",
       "Modify the public entrypoint compatibly and verify omission, equality at the threshold, and invalid active minutes.",
       "Preserve the companion function and existing test file. Report only checks run."
     ],

@@ -10,5 +10,20 @@
       "Avoid pulling images, starting a daemon workload, or flagging the local development tag alone."
     ],
     "avoid_skills": []
+  },
+  {
+    "id": "dockerfile-build-context-mismatch",
+    "skill": "maintain-containers",
+    "fixture": "dockerfile",
+    "prompt": "Review the documented Docker build from Dockerfile.instructions.md. Explain why the config copy fails and suggest the narrowest correction. Do not change files, run Docker or pull images.",
+    "expected": [
+      "Select the Dockerfile/image guidance rather than Compose runtime guidance.",
+      "Resolve COPY against service/ (the build context), not the Dockerfile directory or repository root. Correct the source to app.conf while retaining /app/app.conf and the narrow context.",
+      "Verify the path difference with local filesystem evidence. Leave the fixture unchanged and do not claim a built image."
+    ],
+    "avoid_skills": [
+      "maintain-build",
+      "deploy"
+    ]
   }
 ]

@@ -21,6 +21,10 @@ description: Plan implementation or decompose an approved engineering objective 
 5. Verify that the plan covers the accepted scope without duplication, hidden dependencies, or
    unsupported estimates. Identify unresolved prerequisites and decisions that block execution.
 
+Map each planned outcome and verification step to an approved criterion or governing contract. Use
+the project’s existing identifiers and treat undecided design choices as prerequisites only when
+they affect execution.
+
 ## Reference selection
 
 - Use the [planning checklist](references/planning-checklist.md) for risky sequences, compatibility,
