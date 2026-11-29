@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http.client import IncompleteRead
 import json
 from pathlib import Path
 import re
@@ -77,7 +78,7 @@ class GitHub:
                      and error.code != 429)
             raise GitHubError(f"GitHub API returned HTTP {error.code} for {operation}",
                               status=error.code, transient=retry) from error
-        except (OSError, ValueError) as error:
+        except (IncompleteRead, OSError, ValueError) as error:
             raise GitHubError(f"Could not read GitHub API response for {operation}", transient=True) from error
 
     def pages(self, path: str) -> list[dict]:

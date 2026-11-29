@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from http.client import IncompleteRead
 from io import BytesIO
 import json
 import os
@@ -405,31 +406,40 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual([("draft", "v0.1.0")], [event for event in self.remote.events if event[0] == "draft"])
         self.assertFalse(self.remote.records["v0.1.0"]["draft"])
 
-    def test_lost_creation_response_is_reconciled_without_repeating_post(self) -> None:
+    def test_truncated_creation_response_reconciles_without_repeating_post(self) -> None:
         plan, env = self.authorized("v0.1.0")
         release.prepare(plan, self.remote, self.bundle)
         original = self.remote.create_draft
 
-        def lost_response(*args):
-            original(*args)
-            raise github_release.GitHubError("Fixture lost response", transient=True)
+        api = github_release.GitHub("example/project", "fixture-token")
 
-        with patch.object(self.remote, "create_draft", side_effect=lost_response) as create:
+        def create_then_truncate(*args):
+            original(*args)
+            api.request("/releases", method="POST", fields={"draft": True})
+
+        with patch.object(api.opener, "open", return_value=TruncatedResponse()) as request:
             with patch.object(self.remote, "releases", side_effect=[[], [], self.remote.records.values()]):
-                with patch.object(release.time, "sleep") as sleep:
-                    release.publish(plan, self.remote, self.bundle, env)
+                with patch.object(self.remote, "create_draft", side_effect=create_then_truncate) as create:
+                    with patch.object(release.time, "sleep") as sleep:
+                        release.publish(plan, self.remote, self.bundle, env)
+        request.assert_called_once()
+        self.assertEqual("POST", request.call_args.args[0].get_method())
         create.assert_called_once()
+        self.assertEqual(1, sum(event[0] == "draft" for event in self.remote.events))
         self.assertFalse(self.remote.records["v0.1.0"]["draft"])
         sleep.assert_called_once()
 
     def test_unknown_creation_outcome_stops_after_bounded_read_checks(self) -> None:
         plan, env = self.authorized("v0.1.0")
         release.prepare(plan, self.remote, self.bundle)
-        with patch.object(self.remote, "create_draft", side_effect=github_release.GitHubError(
-                "Fixture temporary outage", transient=True)) as create:
-            with patch.object(release.time, "sleep") as sleep:
-                with self.assertRaisesRegex(skills.SkillError, "outcome is unknown"):
-                    release.publish(plan, self.remote, self.bundle, env)
+        api = github_release.GitHub("example/project", "fixture-token")
+        api.tag_commit = self.remote.tag_commit
+        with patch.object(api.opener, "open", return_value=TruncatedResponse()) as request:
+            with patch.object(self.remote, "create_draft", wraps=api.create_draft) as create:
+                with patch.object(release.time, "sleep") as sleep:
+                    with self.assertRaisesRegex(skills.SkillError, "outcome is unknown"):
+                        release.publish(plan, self.remote, self.bundle, env)
+        request.assert_called_once()
         create.assert_called_once()
         self.assertEqual(3, sleep.call_count)
         self.assertEqual([], self.remote.events)
@@ -465,6 +475,11 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(skills.SkillError, "no verified source"):
             release.publish(plan, self.remote, self.bundle, env)
         self.assertEqual([], self.remote.events)
+
+
+class TruncatedResponse(BytesIO):
+    def read(self, *args):
+        raise IncompleteRead(b'{"id":', 3)
 
 
 class GitHubProtocolTests(unittest.TestCase):
@@ -545,6 +560,21 @@ class GitHubProtocolTests(unittest.TestCase):
             with patch.object(self.remote, "request", side_effect=[None, None, {"id": 42}]) as request:
                 self.assertEqual({"id": 42}, self.remote.release(42))
         self.assertEqual([("/releases/42",)] * 3, [call.args for call in request.call_args_list])
+
+    def test_truncated_get_uses_bounded_read_retries(self) -> None:
+        attempts = (*github_release.RETRY_DELAYS, None)
+        with patch.object(github_release.time, "sleep") as sleep:
+            responses = [TruncatedResponse() for _ in github_release.RETRY_DELAYS] + [BytesIO(b"[]")]
+            with patch.object(self.remote.opener, "open", side_effect=responses) as opener:
+                self.assertEqual([], self.remote.releases())
+            self.assertEqual(len(attempts), opener.call_count)
+            self.assertEqual(len(github_release.RETRY_DELAYS), sleep.call_count)
+        with patch.object(github_release.time, "sleep"):
+            responses = [TruncatedResponse() for _ in attempts]
+            with patch.object(self.remote.opener, "open", side_effect=responses) as opener:
+                with self.assertRaisesRegex(github_release.GitHubError, "GET /releases"):
+                    self.remote.releases()
+            self.assertEqual(len(attempts), opener.call_count)
 
     def test_approval_environment_must_have_required_reviewers(self) -> None:
         environment = {"name": "release-publication", "protection_rules": []}
