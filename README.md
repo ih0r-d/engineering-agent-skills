@@ -22,12 +22,14 @@ regressions and missing verification.
 
 ## Engineering workflow
 
-Start with the skill that matches the requested outcome. Combine workflows where the task crosses a
-boundary.
+Start with the skill that matches the requested outcome. Reuse approved decisions and criteria where
+they exist. A small change can go straight to implementation and verification.
 
 ```mermaid
 flowchart LR
     S["Scope · clarify-requirements / write-spec"] --> P["Plan · plan-work"]
+    S -. "Design when needed" .-> A["Decide · design-system"]
+    A --> P
     P --> I["Implement · implement"]
     I --> V["Verify · test-code / review-code"]
     V --> R["Release · release-software"]
@@ -43,7 +45,7 @@ flowchart LR
 
 **Development version:** `0.1.0`
 
-**Inventory:** 21 skills · 6 categories · 77 references · 7 assets · 1 script · 135 evaluation cases.
+**Inventory:** 21 skills · 6 categories · 77 references · 7 assets · 1 script · 139 evaluation cases.
 
 | Category | Skills |
 | --- | --- |

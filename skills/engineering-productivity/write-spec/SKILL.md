@@ -23,6 +23,10 @@ description: Draft, review, or update a software specification. Use for durable 
    Preserve unrelated requirements, identifiers, and decision history. Review the resulting diff and
    report which decisions are approved or still open.
 
+Reuse the governing requirement identifiers and links when they exist. For each changed criterion,
+describe the result someone can observe. Use project conventions for traceability and avoid adding a
+separate formal artifact for a small change unless requested.
+
 ## Boundaries
 
 Return drafts and review findings in the response unless the user authorizes document edits.

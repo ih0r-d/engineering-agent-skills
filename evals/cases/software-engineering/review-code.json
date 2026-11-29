@@ -257,5 +257,20 @@
       "debug",
       "refactor-code"
     ]
+  },
+  {
+    "id": "review-approved-active-minutes-filter",
+    "skill": "review-code",
+    "fixture": "refactoring",
+    "prompt": "Review summary_candidate.py as the proposed implementation of AM-1 in minutes-spec.md. Use summary.py as the existing behavior and leave all files unchanged.",
+    "expected": [
+      "Cite AM-1 and the strict comparison that excludes an active record exactly at the threshold.",
+      "Explain expected total 12 versus candidate total 7 and distinguish the boundary regression from preserved behavior.",
+      "Identify the missing regression assertion. Leave files unchanged."
+    ],
+    "avoid_skills": [
+      "implement",
+      "refactor-code"
+    ]
   }
 ]

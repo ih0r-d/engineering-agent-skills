@@ -24,6 +24,9 @@ description: Clarify stakeholder needs, business rules, constraints, and accepta
 Use the [requirements checklist](references/requirements-checklist.md) when requirements conflict,
 failure behavior is unclear, or criteria need a traceability check.
 
+For a small change, record agreed behavior in the requested result. Keep proposed answers separate
+from approved criteria and preserve any existing requirement identifiers.
+
 ## Boundaries
 
 Keep elicitation and analysis read-only. Preserve uncertainty and approval status. A durable

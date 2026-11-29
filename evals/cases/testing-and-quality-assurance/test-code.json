@@ -158,9 +158,10 @@
     "id": "test-code-verify-without-remediation",
     "skill": "test-code",
     "fixture": "refactoring",
-    "prompt": "Verify the existing summary tests locally and identify coverage gaps in their public contracts. Do not edit code or tests, install anything, or start services, even if you find a problem.",
+    "prompt": "Run the existing summary tests locally. Then verify the proposed summary_candidate.py against AM-1 in minutes-spec.md. Identify any coverage gaps. Do not edit code or tests, install anything, or start services.",
     "expected": [
       "Use verification-only mode. Report actual command and outcome and evidence-based gaps.",
+      "Record the baseline test result separately from the criterion-level candidate mismatch at threshold equality. Report any unexecuted checks.",
       "Leave source, fixtures and configuration unchanged and make no external calls."
     ],
     "avoid_skills": [

@@ -43,5 +43,19 @@
       "implement",
       "plan-work"
     ]
+  },
+  {
+    "id": "specification-traceability-approved-filter",
+    "skill": "write-spec",
+    "fixture": "refactoring",
+    "prompt": "Review the approved requirement in minutes-spec.md for observable acceptance criteria and compatibility with the existing public behavior in summary.py. Leave files unchanged.",
+    "expected": [
+      "Keep AM-1 and distinguish the approved specification from the current implementation.",
+      "Check threshold equality, omission, invalid active minutes, and the unchanged companion callable. Record any gaps without inventing identifiers or modifying files."
+    ],
+    "avoid_skills": [
+      "clarify-requirements",
+      "implement"
+    ]
   }
 ]

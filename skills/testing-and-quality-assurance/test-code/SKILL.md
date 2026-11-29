@@ -27,6 +27,9 @@ description: Plan risk-based verification or write, review, and run unit, integr
 6. Run applicable targeted tests and relevant broader checks. Report the commands, outcomes, tested
    boundaries, and gaps. Connect strategy, coverage and test assertions to the risks they address.
 
+Reuse requirement identifiers where available. Map each criterion to observed results and call out
+gaps or unexecuted checks. Prefer the repository’s current way of recording evidence.
+
 ## Reference selection
 
 | Reference                                                     | Load when                                                                                                                                                      |

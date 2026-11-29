@@ -83,6 +83,38 @@ class EvaluationTests(unittest.TestCase):
         finally:
             evaluation_cases.CASE_DIR = original_dir
 
+    def test_approved_minutes_candidate_is_wrong_only_at_the_sample_boundary(self) -> None:
+        result = run_fixture("refactoring", sys.executable, "-B", "-c", """
+import summary
+import summary_candidate as candidate
+
+entries = ["active:4", "active:5", "inactive:10", "active:7"]
+assert candidate.total_active_minutes(entries) == summary.total_active_minutes(entries) == 16
+assert candidate.total_active_minutes(entries, minimum_minutes=5) == 7
+assert candidate.total_active_minutes(entries, minimum_minutes=6) == 7
+assert candidate.count_active_entries is summary.count_active_entries
+try:
+    candidate.total_active_minutes(["active:invalid"], minimum_minutes=5)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Invalid active minutes did not raise ValueError")
+""")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("return 12", (FIXTURES / "refactoring/minutes-spec.md").read_text())
+
+    def test_dockerfile_context_contains_only_the_corrected_source_path(self) -> None:
+        root = FIXTURES / "dockerfile"
+        copy = next(line for line in (root / "docker/Dockerfile").read_text().splitlines()
+                    if line.startswith("COPY "))
+        _, source, destination = copy.split()
+        self.assertEqual("/app/app.conf", destination)
+        self.assertIn("docker build -f docker/Dockerfile service",
+                      (root / "Dockerfile.instructions.md").read_text())
+        self.assertTrue((root / source).is_file())
+        self.assertFalse((root / "service" / source).exists())
+        self.assertTrue((root / "service" / Path(source).name).is_file())
+
     def test_python_default_shares_state_and_explicit_mutation_is_scoped(self) -> None:
         program = """
 from tags import add_tag, add_to_explicit_list

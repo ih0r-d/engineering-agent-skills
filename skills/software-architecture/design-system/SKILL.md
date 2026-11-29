@@ -21,6 +21,10 @@ description: Design software architecture, define API contracts, or evaluate and
 5. Validate the design against representative interactions, failure scenarios, and measurable
    criteria. Distinguish proposed changes from decisions accepted by authorized stakeholders.
 
+Reuse accepted specifications and architecture decisions. Document new design decisions when the
+requested change has material trade-offs and show which constraints and acceptance criteria the
+decision affects.
+
 ## Deliverables and references
 
 | Deliverable           | Guidance and observable output                                                                                                                                                                                                                                                                                                            |
