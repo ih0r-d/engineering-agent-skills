@@ -14,9 +14,9 @@
 
 ## Alternatives considered
 
-| Alternative | Benefits | Costs and risks |
-| --- | --- | --- |
-| <Option> | <Benefit> | <Cost, risk, or limitation> |
+| Alternative | Benefits  | Costs and risks             |
+| ----------- | --------- | --------------------------- |
+| <Option>    | <Benefit> | <Cost, risk, or limitation> |
 
 ## Decision
 

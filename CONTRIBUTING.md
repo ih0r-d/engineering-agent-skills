@@ -1,6 +1,7 @@
 # Contributing
 
-Read the repository instructions before editing. In the change description, state the problem, explain the evidence behind the change, and report checks and limits. [AGENTS.md](AGENTS.md)
+Read the repository instructions before editing. In the change description, state the problem,
+explain the evidence behind the change, and report checks and limits. [AGENTS.md](AGENTS.md)
 
 ## Project Values
 
@@ -12,13 +13,25 @@ We stand for Ukrainian sovereignty, territorial integrity, freedom, and human ri
 
 ## Change a skill
 
-Follow the canonical authoring guidance for activation, portable resources, and verification. Register skill IDs in the catalog and regenerate the README when catalog membership, inventory, or the toolkit version changes. Match routing cases to the changed skill's actual responsibilities. [Skill Authoring Standard](docs/skill-authoring.md) · [Repository architecture](docs/architecture.md)
+Follow the canonical authoring guidance for activation, portable resources, and verification.
+Register skill IDs in the catalog and regenerate the README when catalog membership, inventory, or
+the toolkit version changes. Match routing cases to the changed skill's actual responsibilities.
+[Skill Authoring Standard](docs/skill-authoring.md) ·
+[Repository architecture](docs/architecture.md)
 
-Review package changes with `task version:diff -- --base REV`. Choose version increments explicitly. When preparing a release, check the applicable toolkit and skill release baselines. [Versioning policy and commands](docs/versioning.md)
+Review package changes with `task version:diff -- --base REV`. Choose version increments explicitly.
+When preparing a release, check the applicable toolkit and skill release baselines.
+[Versioning policy and commands](docs/versioning.md)
 
 ## Verify changes
 
-Run `task ci` from the root with Python 3.11+, Task, uv, Bash, ShellCheck, actionlint, zizmor, Lychee, and Gitleaks 8.30.0 available. Release notes and changelog generation use git-cliff 2.14.2. Add a focused regression test for changed behavior. For installer changes, exercise copy and symlink installation and removal on disposable targets. Verify discovery and activation manually in affected clients when those behaviors change. [Manual skill verification](evals/README.md#manual-skill-verification) · [Release tooling](docs/releases.md)
+Run `task ci` from the root with Python 3.11+, Task, uv, Bash, ShellCheck, actionlint, zizmor,
+Lychee, and Gitleaks 8.30.0 available. Release notes and changelog generation use git-cliff 2.14.2.
+Add a focused regression test for changed behavior. For installer changes, exercise copy and symlink
+installation and removal on disposable targets. Verify discovery and activation manually in affected
+clients when those behaviors change.
+[Manual skill verification](evals/README.md#manual-skill-verification) ·
+[Release tooling](docs/releases.md)
 
 Use the focused tasks during development.
 
@@ -34,10 +47,22 @@ task docs:generate
 task docs:check
 ```
 
-`task docs:generate` updates the marked README catalog and inventory. `task docs:check` verifies the generated section and local Markdown links and anchors.
+`task docs:generate` updates the marked README catalog and inventory. `task docs:check` verifies the
+generated section and local Markdown links and anchors.
 
-`task security:secrets` scans the complete Git history reachable from HEAD. Pass one revision after `--` to scan its history instead. It uses the built-in rules, redacts findings, and fails if it detects a secret. A detection needs maintainer review. Share only redacted details and rotate an exposed credential through its owner. [Gitleaks documentation](https://github.com/gitleaks/gitleaks)
+`task security:secrets` scans the complete Git history reachable from HEAD. Pass one revision after
+`--` to scan its history instead. It uses the built-in rules, redacts findings, and fails if it
+detects a secret. A detection needs maintainer review. Share only redacted details and rotate an
+exposed credential through its owner. [Gitleaks documentation](https://github.com/gitleaks/gitleaks)
 
-`task validate:spec` uses the official validator pinned to an upstream commit and the checked-in dependency lock. The first setup needs GitHub and PyPI access or locally available locked dependencies. With the maintainer tools and dependencies available, `UV_OFFLINE=1 task ci` runs the complete suite offline. Hosted CI runs installer regressions on Linux and macOS and verifies analyzer downloads by checksum. [Validator configuration](tooling/spec/pyproject.toml) · [CI workflow](.github/workflows/validate.yml)
+`task validate:spec` uses the official validator pinned to an upstream commit and the checked-in
+dependency lock. The first setup needs GitHub and PyPI access or locally available locked
+dependencies. With the maintainer tools and dependencies available, `UV_OFFLINE=1 task ci` runs the
+complete suite offline. Hosted CI runs installer regressions on Linux and macOS and verifies
+analyzer downloads by checksum. [Validator configuration](tooling/spec/pyproject.toml) ·
+[CI workflow](.github/workflows/validate.yml)
 
-The Taskfile is the local interface for checks and explicit packaging commands. GitHub Actions runs the shared checks and offline tests directly, including the packaging regression suite. Use `task package:*` to build or verify a particular committed revision locally. [Packaging guide](docs/packaging.md)
+The Taskfile is the local interface for checks and explicit packaging commands. GitHub Actions runs
+the shared checks and offline tests directly, including the packaging regression suite. Use
+`task package:*` to build or verify a particular committed revision locally.
+[Packaging guide](docs/packaging.md)

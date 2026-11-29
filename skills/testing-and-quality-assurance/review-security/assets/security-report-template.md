@@ -10,11 +10,13 @@
 
 ## Findings
 
-Use one entry per evidence-backed finding. If no findings were observed, state the reviewed scope and checks; do not imply proof of absence.
+Use one entry per evidence-backed finding. If no findings were observed, state the reviewed scope
+and checks; do not imply proof of absence.
 
 ### <Finding title or “No finding”>
 
-- **Severity and rationale:** <Use the project's scale; explain impact and exploitability or mark not assessed.>
+- **Severity and rationale:** <Use the project's scale; explain impact and exploitability or mark
+  not assessed.>
 - **Evidence:** <Affected path/configuration and reproducible observation; redact secrets.>
 - **Impact:** <Supported consequence and affected boundary>
 - **Remediation:** <Specific defensive change or further verification>

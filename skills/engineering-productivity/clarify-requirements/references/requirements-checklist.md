@@ -1,12 +1,12 @@
 # Requirements Checklist
 
-| Concern | Check |
-| --- | --- |
-| Outcome | Actor, objective, observable result, affected workflow. |
-| Rules | Preconditions, invariants, permissions, exceptions. |
-| Quality attributes | Measurable targets or explicit unknowns. |
-| Boundaries | Included and excluded behavior, dependencies. |
-| Acceptance | Given conditions, action, observable outcome. |
+| Concern            | Check                                                   |
+| ------------------ | ------------------------------------------------------- |
+| Outcome            | Actor, objective, observable result, affected workflow. |
+| Rules              | Preconditions, invariants, permissions, exceptions.     |
+| Quality attributes | Measurable targets or explicit unknowns.                |
+| Boundaries         | Included and excluded behavior, dependencies.           |
+| Acceptance         | Given conditions, action, observable outcome.           |
 
 ## Gotchas
 

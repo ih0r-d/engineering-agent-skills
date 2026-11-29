@@ -1,0 +1,5 @@
+.git/
+dist/
+.venv/
+node_modules/
+evals/fixtures/

@@ -1,33 +1,34 @@
 # Architecture Review Checklist
 
-Apply this checklist selectively according to the review scope, system requirements, and available evidence.
+Apply this checklist selectively according to the review scope, system requirements, and available
+evidence.
 
 ## Review Evidence
 
-| Source | Purpose |
-| --- | --- |
-| Architecture documentation | Identify intended structure and decisions. |
-| Source structure | Verify component responsibilities and boundaries. |
-| Dependency graphs | Identify coupling and dependency direction. |
-| Deployment configuration | Establish runtime and infrastructure boundaries. |
-| API and event contracts | Verify integration and compatibility assumptions. |
+| Source                         | Purpose                                              |
+| ------------------------------ | ---------------------------------------------------- |
+| Architecture documentation     | Identify intended structure and decisions.           |
+| Source structure               | Verify component responsibilities and boundaries.    |
+| Dependency graphs              | Identify coupling and dependency direction.          |
+| Deployment configuration       | Establish runtime and infrastructure boundaries.     |
+| API and event contracts        | Verify integration and compatibility assumptions.    |
 | Tests and operational evidence | Establish observable behavior and known limitations. |
 
 Do not assume that documented architecture matches deployed behavior.
 
 ## Quality Attributes
 
-| Attribute | Review criteria |
-| --- | --- |
-| Maintainability | Cohesion, coupling, dependency direction, and change isolation. |
-| Reliability | Failure isolation, recovery, and dependency resilience. |
-| Performance | Evidence of latency, throughput, and resource constraints. |
-| Scalability | Capacity limits and independently constrained workloads. |
-| Security | Trust boundaries, authorization, sensitive data, and privileges. |
-| Availability | Critical dependencies and recovery capabilities. |
-| Testability | Observable contracts and independently verifiable behavior. |
-| Operability | Deployment, monitoring, diagnostics, and recovery. |
-| Evolvability | Compatibility, migration boundaries, and extension costs. |
+| Attribute       | Review criteria                                                  |
+| --------------- | ---------------------------------------------------------------- |
+| Maintainability | Cohesion, coupling, dependency direction, and change isolation.  |
+| Reliability     | Failure isolation, recovery, and dependency resilience.          |
+| Performance     | Evidence of latency, throughput, and resource constraints.       |
+| Scalability     | Capacity limits and independently constrained workloads.         |
+| Security        | Trust boundaries, authorization, sensitive data, and privileges. |
+| Availability    | Critical dependencies and recovery capabilities.                 |
+| Testability     | Observable contracts and independently verifiable behavior.      |
+| Operability     | Deployment, monitoring, diagnostics, and recovery.               |
+| Evolvability    | Compatibility, migration boundaries, and extension costs.        |
 
 Evaluate only attributes relevant to the system's requirements.
 
@@ -51,15 +52,15 @@ Evaluate only attributes relevant to the system's requirements.
 
 ## Reliability and Operational Risks
 
-| Risk | Evaluate |
-| --- | --- |
-| Single point of failure | Criticality, redundancy, and recovery requirements. |
-| Failure propagation | Isolation, timeouts, and dependency behavior. |
-| Unbounded retries | Retry limits, resource exhaustion, and duplicate effects. |
-| Partial updates | Consistency, compensation, and recovery. |
-| Deployment coupling | Independent change requirements and compatibility. |
-| Missing observability | Ability to identify and diagnose relevant failures. |
-| Resource saturation | Capacity assumptions and protective limits. |
+| Risk                    | Evaluate                                                  |
+| ----------------------- | --------------------------------------------------------- |
+| Single point of failure | Criticality, redundancy, and recovery requirements.       |
+| Failure propagation     | Isolation, timeouts, and dependency behavior.             |
+| Unbounded retries       | Retry limits, resource exhaustion, and duplicate effects. |
+| Partial updates         | Consistency, compensation, and recovery.                  |
+| Deployment coupling     | Independent change requirements and compatibility.        |
+| Missing observability   | Ability to identify and diagnose relevant failures.       |
+| Resource saturation     | Capacity assumptions and protective limits.               |
 
 Establish the triggering conditions and affected system outcomes before reporting a finding.
 
@@ -73,16 +74,17 @@ Distinguish:
 - Unverified risks.
 - Improvement opportunities.
 
-Architectural complexity is not automatically a defect. Evaluate its maintenance and operational costs against the requirements it satisfies.
+Architectural complexity is not automatically a defect. Evaluate its maintenance and operational
+costs against the requirements it satisfies.
 
 ## Finding Classification
 
-| Severity | Criteria |
-| --- | --- |
+| Severity | Criteria                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------- |
 | Critical | Credible risk of catastrophic system failure, irreversible data loss, or severe security compromise. |
-| High | Material risk to a critical requirement or system operation. |
-| Medium | Significant maintainability, reliability, or evolution cost within a limited scope. |
-| Low | Localized architectural weakness with limited demonstrated impact. |
+| High     | Material risk to a critical requirement or system operation.                                         |
+| Medium   | Significant maintainability, reliability, or evolution cost within a limited scope.                  |
+| Low      | Localized architectural weakness with limited demonstrated impact.                                   |
 
 Adjust severity according to evidence, likelihood, affected consumers, and operational context.
 

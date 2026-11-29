@@ -1,12 +1,12 @@
 # Engineering Handoff Checklist
 
-| Concern | Include |
-| --- | --- |
-| State | Branch, revision, clean or dirty tree when verified. |
-| Changes | Outcome, affected paths, relevant contracts. |
-| Decisions | Rationale, alternatives, and unresolved choices. |
-| Checks | Commands, actual outcomes, skipped or unavailable checks. |
-| Recovery | Partial operations, blockers, and safe next steps. |
+| Concern   | Include                                                   |
+| --------- | --------------------------------------------------------- |
+| State     | Branch, revision, clean or dirty tree when verified.      |
+| Changes   | Outcome, affected paths, relevant contracts.              |
+| Decisions | Rationale, alternatives, and unresolved choices.          |
+| Checks    | Commands, actual outcomes, skipped or unavailable checks. |
+| Recovery  | Partial operations, blockers, and safe next steps.        |
 
 ## Gotchas
 

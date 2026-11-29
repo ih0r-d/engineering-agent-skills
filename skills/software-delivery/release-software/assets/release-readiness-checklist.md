@@ -1,6 +1,7 @@
 # Release readiness: <product and version>
 
-This checklist records readiness evidence. It does not authorize publishing or deployment; obtain the required project approval separately.
+This checklist records readiness evidence. It does not authorize publishing or deployment; obtain
+the required project approval separately.
 
 ## Scope and compatibility
 
