@@ -21,6 +21,10 @@
 - <Command/check and actual result: passed, failed, skipped, or unexecuted>
 - <Known issue, uncertainty, or blocker>
 
+## Ticket progress (when applicable)
+
+- <Completed or blocked ticket IDs, dependency state, and evidence links>
+
 ## Remaining work and next action
 
 1. <Specific next step and owner, if known>

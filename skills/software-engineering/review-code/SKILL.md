@@ -31,6 +31,10 @@ description: Review a pull request, patch, or scoped code change for actionable 
 For findings about compliance, cite the governing requirement or existing identifier, the changed
 code, and the evidence or regression test that would settle the result.
 
+For ticket-scoped review, use the governing specification and ticket as evidence. Retain
+findings-first, read-only behavior. Alter a ticket or review artifact only under separate, explicit
+artifact-edit authorization.
+
 ## Reference selection
 
 | Reference                                                                   | Load when                                                                                            |

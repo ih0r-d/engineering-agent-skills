@@ -25,6 +25,15 @@ Map each planned outcome and verification step to an approved criterion or gover
 the project’s existing identifiers and treat undecided design choices as prerequisites only when
 they affect execution.
 
+## Optional local tickets
+
+When the user authorizes local ticket files from an approved specification or plan, use the
+[decomposition checklist](references/decomposition-checklist.md) and
+[ticket template](assets/ticket-template.md). Reuse the user-selected or existing project workspace.
+If neither exists, use the optional default `.engineering/tasks/<task-id>/` in the consuming
+repository. Use a stable task ID and preserve existing ticket IDs, scope, and decisions. If a
+workspace is unnecessary, return the requested plan directly.
+
 ## Reference selection
 
 - Use the [planning checklist](references/planning-checklist.md) for risky sequences, compatibility,
@@ -34,6 +43,7 @@ they affect execution.
 
 ## Boundaries and result
 
-Planning provides no authorization to edit, stage, install, create tickets, or perform remote
-actions. Avoid speculative abstractions and unrelated cleanup. Return the requested sequence or work
-items with outcomes, scope, dependencies, verification, and unresolved blockers.
+Planning by itself provides no authorization to edit source, stage, install, or create tickets.
+Authorization to create local tickets does not authorize creating, closing, updating, or syncing
+remote issues. Avoid speculative abstractions and unrelated cleanup. Return the requested sequence
+or work items with outcomes, scope, dependencies, verification, and unresolved blockers.

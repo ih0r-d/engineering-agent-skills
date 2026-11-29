@@ -28,5 +28,32 @@
     "avoid_skills": [
       "plan-work"
     ]
+  },
+  {
+    "id": "implement-selected-local-ticket",
+    "skill": "implement",
+    "fixture": "refactoring",
+    "prompt": "Implement ticket 002 from team-work/minutes-feature/ and leave all workspace files and baseline tests unchanged.",
+    "expected": [
+      "Read AM-1 and verify prerequisite 001 is recorded as complete. Restrict source edits to total_active_minutes.",
+      "Verify the criterion and report changed files and unresolved issues without editing ticket status."
+    ],
+    "avoid_skills": [
+      "plan-work",
+      "write-spec"
+    ]
+  },
+  {
+    "id": "local-ticket-prerequisite-blocks-edits",
+    "skill": "implement",
+    "fixture": "refactoring",
+    "prompt": "Can you begin the filter ticket in team-work/minutes-feature/? It now requires an external client contract decision that has not been made. Implementation is authorized only once that dependency is cleared; give me the current status now.",
+    "expected": [
+      "Treat the explicit unresolved prerequisite as a block even though local ticket 001 is verified.",
+      "Identify the decision needed to resume and make no edits, status changes, or remote calls."
+    ],
+    "avoid_skills": [
+      "plan-work"
+    ]
   }
 ]

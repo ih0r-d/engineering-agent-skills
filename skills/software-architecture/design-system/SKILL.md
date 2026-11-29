@@ -25,6 +25,9 @@ Reuse accepted specifications and architecture decisions. Document new design de
 requested change has material trade-offs and show which constraints and acceptance criteria the
 decision affects.
 
+If a task workspace is selected and a design artifact is justified, record the decision, contracts,
+trade-offs, and verification requirements there or link the project’s existing ADR.
+
 ## Deliverables and references
 
 | Deliverable           | Guidance and observable output                                                                                                                                                                                                                                                                                                            |

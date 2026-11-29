@@ -27,6 +27,10 @@ Reuse the governing requirement identifiers and links when they exist. For each 
 describe the result someone can observe. Use project conventions for traceability and avoid adding a
 separate formal artifact for a small change unless requested.
 
+If the user authorizes a workspace specification, reuse its existing document and governing
+requirement links or write spec.md in the chosen workspace. Record approval status and preserve
+approved requirements.
+
 ## Boundaries
 
 Return drafts and review findings in the response unless the user authorizes document edits.

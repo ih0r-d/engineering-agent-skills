@@ -167,5 +167,19 @@
     "avoid_skills": [
       "implement"
     ]
+  },
+  {
+    "id": "verify-local-ticket-with-evidence",
+    "skill": "test-code",
+    "fixture": "refactoring",
+    "prompt": "Verify ticket 002 against summary_candidate.py and AM-1. Write verification.md in team-work/minutes-feature/ with evidence. Do not edit source, tests or ticket files.",
+    "expected": [
+      "Record the exact checks and outcomes, including the failed threshold-equality criterion. Distinguish passed, failed, skipped and unexecuted checks.",
+      "Do not mark ticket 002 verified. Keep all unrelated files unchanged."
+    ],
+    "avoid_skills": [
+      "implement",
+      "review-code"
+    ]
   }
 ]
