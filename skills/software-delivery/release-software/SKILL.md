@@ -34,12 +34,11 @@ Default to review or preparation.
 
 ## Reference Selection
 
-| Reference                                                      | Load when                                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| [Readiness and authorization](references/release-checklist.md) | Preparing versions, release notes, gates or rollback plans.                                      |
-| [Artifact verification](references/artifact-verification.md)   | Verifying artifacts for the relevant Maven, Python or container channel.                         |
-| [Release lifecycle](references/release-lifecycle.md)           | Establishing a release candidate, applying a version policy, or promoting an immutable artifact. |
-| [Hotfixes and backports](references/hotfix-and-backport.md)    | Releasing an urgent correction or maintaining the fix across supported release lines.            |
+| Reference                                                    | Load when                                                                                             |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| [Artifact verification](references/artifact-verification.md) | Verifying artifacts for the relevant Maven, Python or container channel.                              |
+| [Release lifecycle](references/release-lifecycle.md)         | Choosing a version, assessing readiness and authorization, promoting artifacts, or planning recovery. |
+| [Hotfixes and backports](references/hotfix-and-backport.md)  | Releasing an urgent correction or maintaining the fix across supported release lines.                 |
 
 When assessing a release candidate, use
 [the readiness checklist](assets/release-readiness-checklist.md). A completed checklist records

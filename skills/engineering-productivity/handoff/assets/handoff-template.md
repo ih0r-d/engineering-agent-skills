@@ -2,10 +2,11 @@
 
 - **Status:** <in progress / ready / blocked>
 - **As of:** <date and time zone>
+- **Repository:** <exact revision, branch if relevant, and working-tree state>
 
 ## Objective and current status
 
-<Requested outcome and concise state.>
+<Requested outcome, current state, and links to governing requirements and constraints.>
 
 ## Completed work and decisions
 
@@ -17,7 +18,7 @@
 
 ## Validation and known issues
 
-- <Command/check and actual result; distinguish skipped or unverified checks>
+- <Command/check and actual result: passed, failed, skipped, or unexecuted>
 - <Known issue, uncertainty, or blocker>
 
 ## Remaining work and next action

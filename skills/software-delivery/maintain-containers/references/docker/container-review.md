@@ -18,9 +18,7 @@
   target platform before trimming. Check image contents and compare final-image sizes under the same
   platform and inputs before claiming an improvement.
 - Keep package index refresh and installation in the same cache-sensitive step when the package
-  manager requires it. Preserve the lock or integrity check and order dependency descriptors before
-  high-churn inputs where useful. Record when cache mounts are performance-only and verify that
-  builds also work with an empty cache.
+  manager requires it. Preserve the lock or integrity check.
 - Prefer configured Dockerfile lint or supported Docker build checks. Builder checks can initialize
   a builder, resolve syntax frontends or access image metadata. Inspect these prerequisites and use
   cached or isolated resources where permitted. An offline source review can establish a bad context

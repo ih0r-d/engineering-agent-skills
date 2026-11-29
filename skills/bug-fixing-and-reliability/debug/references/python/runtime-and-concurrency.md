@@ -1,14 +1,11 @@
 # Python runtime and concurrency behavior
 
-Load when object aliasing, retained memory, thread safety, CPU parallelism, or event-loop
-interaction is part of the issue. Identify the Python implementation, exact version, and whether it
-is a free-threaded build before making runtime claims.
+Load when retained memory, thread safety, CPU parallelism, or event-loop interaction is part of the
+issue. Identify the Python implementation, exact version, and whether it is a free-threaded build
+before making runtime claims.
 
 ## Objects and memory
 
-- Names refer to objects; assignment does not copy a mutable object. Trace aliases across defaults,
-  class attributes, closures, caches, and returned collections. Test whether changing one reference
-  unexpectedly changes another caller's value.
 - Distinguish Python language guarantees from CPython implementation behavior. CPython commonly uses
   reference counting plus cyclic garbage collection, but object destruction timing and immediate
   resource release are not portable contracts. Use explicit context managers or `close()` for
