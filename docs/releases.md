@@ -25,6 +25,19 @@ The planner reads the paginated GitHub Releases listing and resolves managed rel
 
 The workflow requires complete records for managed releases, including the GitHub asset digests and a release-note marker that binds the source commit and the `SHA256SUMS` digest. Managed releases with missing or inconsistent history stop the workflow for maintainer review. Unrelated release names are ignored. A versioned release is checked for content reuse and regression using the same rules as `tooling/versioning.py`. Release notes include the version, the toolkit's included skill versions where applicable, relevant commits since the selected baseline, and verification commands. [GitHub release listing](https://docs.github.com/en/rest/releases/releases#list-releases) · [Git tag references](https://docs.github.com/en/rest/git/refs#get-a-reference)
 
+## Prepare local release tags
+
+Use a clean checkout and an explicit committed revision reachable from the current default branch at `origin`. The commands read remote refs and published GitHub release baselines. Set `GH_TOKEN` to an existing authorized token if draft visibility is needed. Public repositories support unauthenticated reads for published history.
+
+```sh
+task release:tags:toolkit -- --rev main
+task release:tags:skills -- --rev main --skill review-code --skill test-code
+task release:tags:all -- --rev main
+task release:tags:combined -- --rev main --all-skills --dry-run
+```
+
+Pass `--apply` to create the missing annotated local tags in one transaction. Existing tags that resolve to the source commit remain in place. The preview prints the exact atomic push command for tags missing at origin and the inputs for a future approved workflow dispatch. Review the output before pushing.
+
 ## Approval and repository settings
 
 1. Confirm public distribution is approved, including the current licensing decision. Create the `release-publication` environment with required reviewers and restrict deployments to the protected default branch. Configure the environment for independent review and disable bypass where available. The workflow checks that reviewers are configured before attesting or publishing.

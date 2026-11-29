@@ -110,6 +110,26 @@ tasks:
     cmds:
       - python3 -B tooling/package_skills.py clean {{.CLI_ARGS}}
 
+  release:tags:toolkit:
+    desc: Preview or apply local toolkit release tags
+    cmds:
+      - python3 -B tooling/release_tags.py toolkit {{.CLI_ARGS}}
+
+  release:tags:skills:
+    desc: Preview or apply local tags for selected skills
+    cmds:
+      - python3 -B tooling/release_tags.py skills {{.CLI_ARGS}}
+
+  release:tags:all:
+    desc: Preview or apply local tags for every skill
+    cmds:
+      - python3 -B tooling/release_tags.py skills --all-skills {{.CLI_ARGS}}
+
+  release:tags:combined:
+    desc: Preview or apply local toolkit and skill tags
+    cmds:
+      - python3 -B tooling/release_tags.py combined {{.CLI_ARGS}}
+
   ci:
     desc: Run all required quality gates
     cmds:
