@@ -208,6 +208,11 @@ def write_batch(output: Path, files: dict[str, bytes]) -> None:
         staged.rename(output)
 
 
+def build_batch(batch: Batch, output: Path) -> None:
+    archives = {artifact.filename: archive_bytes(artifact.entries) for artifact in batch.artifacts}
+    write_batch(output, {**archives, **metadata_files(batch, archives)})
+
+
 def read_manifest(output: Path) -> dict[str, Any]:
     path = output / MANIFEST
     if path.is_symlink() or not path.is_file():
@@ -301,9 +306,8 @@ def main(argv: list[str] | None = None) -> int:
         output = output_directory(args.output)
         if args.command == "build":
             batch = plan(args.rev, args.mode, args.skill, args.all_skills)
-            archives = {artifact.filename: archive_bytes(artifact.entries) for artifact in batch.artifacts}
-            write_batch(output, {**archives, **metadata_files(batch, archives)})
-            print(f"Built {len(archives)} archives in {output}")
+            build_batch(batch, output)
+            print(f"Built {len(batch.artifacts)} archives in {output}")
         elif args.command == "verify":
             batch = verify_batch(output, args.rev)
             print(f"Verified {len(batch.artifacts)} archives from {batch.metadata['source_revision']}")

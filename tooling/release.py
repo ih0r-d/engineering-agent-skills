@@ -1,0 +1,418 @@
+"""Prepare and optionally publish a verified release bundle in GitHub Actions."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import hashlib
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+import package_skills as packaging
+import versioning
+from github_release import GitHub, SHA
+from skills import PRODUCT_NAME, SkillError, valid_name, version_parts
+
+ASSETS = "assets"
+NOTES = "notes.md"
+DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+MARKER = re.compile(r"<!-- engineering-agent-skills-release ([0-9a-f]{40}) (sha256:[0-9a-f]{64}) -->")
+
+
+@dataclass(frozen=True)
+class Target:
+    skill: str | None
+    version: str
+
+    @property
+    def tag(self) -> str:
+        return f"{self.skill}/v{self.version}" if self.skill else f"v{self.version}"
+
+    @property
+    def directory(self) -> str:
+        return f"skill-{self.skill}" if self.skill else "toolkit"
+
+    @property
+    def title(self) -> str:
+        return f"{self.skill or PRODUCT_NAME} {self.version}"
+
+    @property
+    def zip_name(self) -> str:
+        return f"{self.skill or PRODUCT_NAME}-{self.version}.zip"
+
+    @property
+    def filenames(self) -> set[str]:
+        return {self.zip_name, packaging.MANIFEST, packaging.SUMS}
+
+
+@dataclass(frozen=True)
+class Plan:
+    commit: str
+    snapshot: versioning.Snapshot
+    targets: list[Target]
+    publish: bool = False
+
+
+@dataclass(frozen=True)
+class Published:
+    commit: str
+    snapshot: versioning.Snapshot
+
+
+@dataclass
+class History:
+    releases: dict[str, dict]
+    toolkit: Published | None
+    skills: dict[str, Published]
+
+
+def flag(env: dict[str, str], name: str) -> bool:
+    value = env.get(name, "false")
+    if value not in {"true", "false"}:
+        raise SkillError(f"{name} must be a boolean")
+    return value == "true"
+
+
+def csv(value: str, label: str) -> list[str]:
+    entries = [entry.strip() for entry in value.split(",")] if value.strip() else []
+    if "" in entries or len(entries) != len(set(entries)):
+        raise SkillError(f"{label} must be a comma-separated list without empty or duplicate entries")
+    return entries
+
+
+def plan_from_env(env: dict[str, str]) -> Plan:
+    revision = env.get("RELEASE_REVISION") or env.get("GITHUB_SHA", "")
+    if not SHA.fullmatch(revision):
+        raise SkillError("Select a full lowercase Git commit SHA or use the dispatch commit")
+    mode = env.get("RELEASE_MODE", "toolkit")
+    names = csv(env.get("RELEASE_SKILLS", ""), "Skills")
+    all_skills = flag(env, "RELEASE_ALL_SKILLS")
+    if all_skills and names:
+        raise SkillError("Choose either selected skills or all skills")
+    publish = flag(env, "RELEASE_PUBLISH")
+    if flag(env, "RELEASE_ATTEST") and (not publish or revision != env.get("GITHUB_SHA")):
+        raise SkillError("Attestation requires explicit publication and the workflow dispatch commit")
+    commit, snapshot = versioning.baseline_snapshot(revision)
+    if snapshot.catalog["version"] is None:
+        raise SkillError("The release source must have a versioned catalog")
+    selected = packaging.select_skills(mode, names, all_skills, snapshot.packages)
+    targets = [Target(name, snapshot.packages[name].version) for name in selected]
+    if mode in {"toolkit", "combined"}:
+        targets.append(Target(None, snapshot.catalog["version"]))
+    approved = set(csv(env.get("RELEASE_APPROVED_TAGS", ""), "Approved tags"))
+    expected = {target.tag for target in targets} if publish else set()
+    if approved != expected:
+        raise SkillError(f"Approved tags must match the requested publication exactly: {', '.join(sorted(expected)) or '(none)'}")
+    return Plan(commit, snapshot, targets, publish)
+
+
+def target_from_tag(tag: str) -> Target | None:
+    prefix, separator, suffix = tag.partition("/")
+    skill = prefix if separator else None
+    version = suffix if separator else prefix
+    if (skill is not None and not valid_name(skill)) or not re.match(r"^v[0-9]", version):
+        return None
+    version = version[1:]
+    try:
+        version_parts(version)
+    except ValueError as error:
+        raise SkillError(f"Managed release tag {tag!r} must use a stable catalog version") from error
+    return Target(skill, version)
+
+
+def asset_digests(records: list[dict]) -> dict[str, tuple[int, str]]:
+    result = {}
+    for asset in records:
+        name, digest, size = (asset.get(key) for key in ("name", "digest", "size"))
+        if (not isinstance(name, str) or name in result or not isinstance(digest, str)
+                or not DIGEST.fullmatch(digest) or type(size) is not int or size < 0
+                or asset.get("state") != "uploaded"):
+            raise SkillError("GitHub returned an incomplete, failed, or duplicate release asset")
+        result[name] = size, digest
+    return result
+
+
+def marker(body: str, tag: str) -> tuple[str, str]:
+    match = MARKER.fullmatch(body.split("\n", 1)[0]) if isinstance(body, str) else None
+    if not match:
+        raise SkillError(f"Release {tag} has no verified source and checksum marker")
+    return match[1], match[2]
+
+
+def released_history(remote: GitHub) -> History:
+    history = History({}, None, {})
+    snapshots: dict[str, versioning.Snapshot] = {}
+    seen_versions: dict[tuple[str, str], versioning.Package] = {}
+    for record in sorted(remote.releases(), key=lambda item: item.get("tag_name") or ""):
+        tag = record.get("tag_name")
+        if not isinstance(tag, str) or not tag:
+            raise SkillError("GitHub returned a release without a tag")
+        target = target_from_tag(tag)
+        if target is None:
+            continue
+        if tag in history.releases or type(record.get("draft")) is not bool:
+            raise SkillError(f"Invalid or duplicate release record for {tag}")
+        history.releases[tag] = record
+        if record["draft"]:
+            continue
+        if record.get("prerelease") is not False or not record.get("published_at"):
+            raise SkillError(f"Invalid published release metadata for {tag}")
+        commit, digest = marker(record.get("body"), tag)
+        if remote.tag_commit(tag) != commit:
+            raise SkillError(f"Published release tag {tag} no longer resolves to its recorded commit")
+        assets = asset_digests(remote.assets(record["id"]))
+        if set(assets) != target.filenames or assets[packaging.SUMS][1] != digest:
+            raise SkillError(f"Incomplete or conflicting assets for published release {tag}")
+        if commit not in snapshots:
+            _, snapshots[commit] = versioning.baseline_snapshot(commit)
+        snapshot = snapshots[commit]
+        published = Published(commit, snapshot)
+        included = snapshot.packages
+        if target.skill is None:
+            if snapshot.catalog["version"] != target.version:
+                raise SkillError(f"Toolkit version in {tag} disagrees with its committed catalog")
+            if (history.toolkit is None or version_parts(target.version)
+                    > version_parts(history.toolkit.snapshot.catalog["version"])):
+                history.toolkit = published
+        else:
+            if target.skill not in included or included[target.skill].version != target.version:
+                raise SkillError(f"Skill version in {tag} disagrees with its committed catalog")
+            included = {target.skill: included[target.skill]}
+        for name, package in included.items():
+            previous = seen_versions.setdefault((name, package.version), package)
+            if previous.files != package.files:
+                raise SkillError(f"Published history reused {name} {package.version} with different contents")
+            latest = history.skills.get(name)
+            if latest is None or version_parts(package.version) > version_parts(latest.snapshot.packages[name].version):
+                history.skills[name] = published
+    return history
+
+
+def check_plan(plan: Plan, history: History, remote: GitHub, *, require_tags: bool = False) -> None:
+    toolkit = any(target.skill is None for target in plan.targets)
+    issues = []
+    if toolkit and history.toolkit is not None:
+        issues.extend(versioning.released_toolkit_issues(history.toolkit.snapshot, plan.snapshot))
+    included = plan.snapshot.packages.keys() if toolkit else {target.skill for target in plan.targets}
+    for name in sorted(included & history.skills.keys()):
+        baseline = history.skills[name].snapshot.packages[name]
+        issues.extend(versioning.released_skill_issues(name, baseline, plan.snapshot.packages[name]))
+    for target in plan.targets:
+        commit = remote.tag_commit(target.tag)
+        if commit is None and (require_tags or target.tag in history.releases):
+            issues.append(f"Expected existing approved tag {target.tag}")
+        elif commit is not None and commit != plan.commit:
+            issues.append(f"Tag {target.tag} already points to a different commit")
+    if issues:
+        raise SkillError("\n".join(dict.fromkeys(issues)))
+
+
+def file_digest(path: Path) -> tuple[int, str]:
+    data = path.read_bytes()
+    return len(data), "sha256:" + hashlib.sha256(data).hexdigest()
+
+
+def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> str:
+    lines = [f"<!-- engineering-agent-skills-release {plan.commit} {file_digest(sums)[1]} -->", "",
+             f"# {target.title}", "", f"Source commit `{plan.commit}`.", ""]
+    baseline = history.skills.get(target.skill) if target.skill else history.toolkit
+    if target.skill is None:
+        lines.extend(["Toolkit release. Included skill versions:", ""])
+        old = baseline.snapshot.packages if baseline else {}
+        for name, package in sorted(plan.snapshot.packages.items()):
+            previous = old.get(name)
+            changed = f" (was `{previous.version}`)" if previous and previous.version != package.version else ""
+            lines.append(f"- `{name}` `{package.version}`{changed}")
+        for name in sorted(old.keys() - plan.snapshot.packages.keys()):
+            lines.append(f"- Removed `{name}`")
+        paths = ("catalog.json", "skills")
+    else:
+        lines.append("Independent skill release.")
+        paths = tuple(dict.fromkeys([plan.snapshot.packages[target.skill].path,
+                                    *([baseline.snapshot.packages[target.skill].path] if baseline else [])]))
+
+    lines.extend(["", "## Changes", ""])
+    if baseline is None:
+        lines.append("Initial release for this target.")
+    else:
+        lines.extend([f"Since `{baseline.commit}`:", ""])
+        log = versioning.git("log", "--max-count=12", "--format=%h %s", f"{baseline.commit}..{plan.commit}",
+                             "--", *paths).decode("utf-8", errors="replace").splitlines()
+        lines.extend(f"- `{line.replace('`', chr(39)).replace('@', '(at)')}`" for line in log)
+        if not log:
+            lines.append("No changes in the relevant Git paths.")
+    lines.extend(["", "## Verify the artifacts", "",
+                  "Download the ZIP, `manifest.json`, and `SHA256SUMS` into one directory. Run "
+                  "`sha256sum --check SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS).",
+                  f"From a checkout with the release commit, run `task package:verify -- --rev {plan.commit} --output DIR`.",
+                  "Check GitHub provenance separately where available.", ""])
+    return "\n".join(lines)
+
+
+def prepare(plan: Plan, remote: GitHub, output: Path) -> None:
+    history = released_history(remote)
+    check_plan(plan, history, remote, require_tags=plan.publish)
+    if output.exists():
+        raise SkillError("Choose a new output directory for the release bundle")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".release-") as temporary:
+        stage = Path(temporary) / "bundle"
+        for target in plan.targets:
+            directory = stage / target.directory
+            assets = directory / ASSETS
+            batch = packaging.plan(plan.commit, "skills" if target.skill else "toolkit",
+                                   [target.skill] if target.skill else [])
+            packaging.build_batch(batch, assets)
+            packaging.verify_batch(assets, plan.commit)
+            (directory / NOTES).write_text(release_notes(plan, target, history, assets / packaging.SUMS), encoding="utf-8")
+        stage.rename(output)
+
+
+def bundle_files(plan: Plan, output: Path) -> dict[Target, dict[str, tuple[int, str]]]:
+    result = {}
+    if output.is_symlink() or not output.is_dir() or {entry.name for entry in output.iterdir()} != {
+            target.directory for target in plan.targets}:
+        raise SkillError("Release bundle does not match the selected targets")
+    for target in plan.targets:
+        directory = output / target.directory
+        assets, notes = directory / ASSETS, directory / NOTES
+        if (directory.is_symlink() or not directory.is_dir() or {item.name for item in directory.iterdir()}
+                != {ASSETS, NOTES} or assets.is_symlink() or notes.is_symlink() or not notes.is_file()):
+            raise SkillError(f"Unexpected bundle layout for {target.tag}")
+        batch = packaging.verify_batch(assets, plan.commit)
+        if (len(batch.artifacts) != 1 or batch.artifacts[0].skill_id != target.skill
+                or batch.artifacts[0].filename != target.zip_name):
+            raise SkillError(f"Batch does not match release {target.tag}")
+        result[target] = {name: file_digest(assets / name) for name in sorted(target.filenames)}
+        if marker(notes.read_text(encoding="utf-8"), target.tag) != (plan.commit, result[target][packaging.SUMS][1]):
+            raise SkillError(f"Release notes do not match the verified bundle for {target.tag}")
+    return result
+
+
+def authorize(plan: Plan, env: dict[str, str], remote: GitHub) -> None:
+    if (not plan.publish or env.get("RELEASE_PUBLICATION_ENABLED") != "true"
+            or env.get("GITHUB_ACTIONS") != "true" or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch"):
+        raise SkillError("Publication requires an authorized manual run and the enabled repository gate")
+    if not remote.has_release_reviewers():
+        raise SkillError("Configure required reviewers on the release-publication environment")
+    branch, tip, protected = remote.default_branch()
+    workflow = env.get("GITHUB_SHA", "")
+    if not protected or env.get("GITHUB_REF") != f"refs/heads/{branch}" or not SHA.fullmatch(workflow):
+        raise SkillError("Dispatch publication from the protected default branch")
+    for commit in {plan.commit, workflow}:
+        try:
+            versioning.git("merge-base", "--is-ancestor", commit, tip)
+        except SkillError as error:
+            raise SkillError("The source and workflow must be reachable from the protected default branch tip") from error
+
+
+def inspect_release(record: dict, target: Target, commit: str, expected: dict[str, tuple[int, str]],
+                    remote: GitHub) -> set[str]:
+    if (record.get("tag_name") != target.tag or type(record.get("draft")) is not bool
+            or record.get("prerelease") is not False
+            or marker(record.get("body"), target.tag) != (commit, expected[packaging.SUMS][1])):
+        raise SkillError(f"Release {target.tag} does not match this verified bundle")
+    files = asset_digests(remote.assets(record["id"]))
+    if any(expected.get(name) != value for name, value in files.items()):
+        raise SkillError(f"Conflicting release assets for {target.tag}. Existing assets are preserved.")
+    missing = expected.keys() - files.keys()
+    if missing and not record["draft"]:
+        raise SkillError(f"Published release {target.tag} has missing assets")
+    return missing
+
+
+def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> None:
+    authorize(plan, env, remote)
+    expected = bundle_files(plan, output)
+    history = released_history(remote)
+    check_plan(plan, history, remote, require_tags=True)
+
+    # Inspect every existing release before creating or changing any draft.
+    pending = {}
+    for target in plan.targets:
+        record = history.releases.get(target.tag)
+        if record is not None:
+            inspect_release(record, target, plan.commit, expected[target], remote)
+        if record is None or record["draft"]:
+            pending[target] = record
+
+    staged = {}
+    for target, record in pending.items():
+        directory = output / target.directory
+        if remote.tag_commit(target.tag) != plan.commit:
+            raise SkillError(f"Approved tag {target.tag} changed before draft preparation")
+        if record is None:
+            remote.create_draft(target.tag, plan.commit, target.title, directory / NOTES)
+            matches = [item for item in remote.releases() if item.get("tag_name") == target.tag]
+            if len(matches) != 1 or matches[0].get("draft") is not True:
+                raise SkillError(f"Could not confirm the new draft for {target.tag}")
+            record = matches[0]
+        else:
+            record = remote.release(record["id"])
+        missing = inspect_release(record, target, plan.commit, expected[target], remote)
+        if not record["draft"]:
+            continue
+        if missing:
+            remote.upload(target.tag, [directory / ASSETS / name for name in sorted(missing)])
+        staged[target] = record["id"]
+
+    # Verify every draft is complete before making any release public.
+    for target, release_id in staged.items():
+        if inspect_release(remote.release(release_id), target, plan.commit, expected[target], remote):
+            raise SkillError(f"Draft release {target.tag} is missing verified assets")
+    for target, release_id in staged.items():
+        current = remote.release(release_id)
+        if remote.tag_commit(target.tag) != plan.commit:
+            raise SkillError(f"Approved tag {target.tag} changed before publication")
+        if inspect_release(current, target, plan.commit, expected[target], remote):
+            raise SkillError(f"Draft release {target.tag} changed before publication")
+        if current["draft"]:
+            final = remote.publish(release_id, latest=target.skill is None)
+            if final.get("draft") is not False or final.get("id") != release_id or final.get("tag_name") != target.tag:
+                raise SkillError(f"Could not confirm publication of {target.tag}. Inspect it before retrying.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("resolve", help="Resolve the selected commit and validate workflow inputs")
+    for command in ("prepare", "verify", "publish"):
+        subcommand = commands.add_parser(command)
+        subcommand.add_argument("bundle", type=Path)
+        if command == "verify":
+            subcommand.add_argument("--authorize", action="store_true", help="Check publication gates before attesting")
+    args = parser.parse_args()
+    try:
+        env = dict(os.environ)
+        plan = plan_from_env(env)
+        if args.command == "resolve":
+            print(plan.commit)
+        elif args.command == "verify":
+            bundle_files(plan, args.bundle)
+            if args.authorize:
+                remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
+                authorize(plan, env, remote)
+                check_plan(plan, released_history(remote), remote, require_tags=True)
+            print(f"Verified {len(plan.targets)} release batches from {plan.commit}")
+        else:
+            remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
+            if args.command == "prepare":
+                prepare(plan, remote, packaging.output_directory(args.bundle))
+                print(f"Prepared {', '.join(target.tag for target in plan.targets)} from {plan.commit}")
+            else:
+                publish(plan, remote, args.bundle, env)
+                print(f"Publication complete for {', '.join(target.tag for target in plan.targets)}")
+    except (SkillError, OSError, ValueError, RuntimeError) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 2
+    except (KeyError, TypeError, AttributeError):
+        print("ERROR: Incomplete GitHub release or repository metadata", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
