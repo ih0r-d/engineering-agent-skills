@@ -25,6 +25,8 @@ Use the repository's existing format. If none exists, the following sections are
 - Validation criteria and revisit triggers.
 - Related or superseded decisions when applicable.
 
+The context, decision, status and consequences structure follows the ADR tradition described by Michael Nygard. [Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)
+
 ## Decision Lifecycle
 
 | Status | Meaning |

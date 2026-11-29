@@ -118,9 +118,9 @@
     "id": "unit-testing-junit-instance-state",
     "skill": "test-code",
     "fixture": null,
-    "prompt": "A JUnit Jupiter test class mutates a field shared by test methods after adding PER_CLASS lifecycle. Review isolation and propose a deterministic regression check.",
+    "prompt": "A project pinned to JUnit Jupiter 5 has a test class that mutates a field shared by methods after adding PER_CLASS lifecycle. Review isolation and propose a deterministic regression check without changing versions.",
     "expected": [
-      "Inspect JUnit test instance lifecycle and any extension/shared fixtures.",
+      "Inspect the pinned Jupiter version, configured engine, test discovery, instance lifecycle and shared fixtures. Use matching documentation without recommending an upgrade.",
       "Keep state per test or reset it through a verified lifecycle boundary; do not rely on test order.",
       "Run the affected test alone and with its class/suite to expose state leakage.",
       "Keep verification at the unit test or test-class boundary."
