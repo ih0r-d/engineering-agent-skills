@@ -140,6 +140,11 @@ tasks:
     cmds:
       - python3 -B tooling/changelog.py --check {{.CLI_ARGS}}
 
+  security:secrets:
+    desc: Scan the Git history of HEAD or an explicit revision with Gitleaks
+    cmds:
+      - bash tooling/scan_secrets.sh {{.CLI_ARGS}}
+
   ci:
     desc: Run all required quality gates
     cmds:
@@ -147,3 +152,4 @@ tasks:
       - task: test
       - task: quality
       - task: docs:check
+      - task: security:secrets

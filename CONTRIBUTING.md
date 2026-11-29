@@ -18,7 +18,7 @@ Review package changes with `task version:diff -- --base REV`. Choose version in
 
 ## Verify changes
 
-Run `task ci` from the root with Python 3.11+, Task, uv, Bash, ShellCheck, actionlint, zizmor, and Lychee available. Add a focused regression test for changed behavior. For installer changes, exercise copy and symlink installation and removal on disposable targets. Verify discovery and activation manually in affected clients when those behaviors change. [Manual skill verification](evals/README.md#manual-skill-verification)
+Run `task ci` from the root with Python 3.11+, Task, uv, Bash, ShellCheck, actionlint, zizmor, Lychee, and Gitleaks 8.30.0 available. Release notes and changelog generation use git-cliff 2.14.2. Add a focused regression test for changed behavior. For installer changes, exercise copy and symlink installation and removal on disposable targets. Verify discovery and activation manually in affected clients when those behaviors change. [Manual skill verification](evals/README.md#manual-skill-verification) · [Release tooling](docs/releases.md)
 
 Use the focused tasks during development.
 
@@ -29,11 +29,14 @@ task eval:check
 task version:check
 task syntax:check
 task quality
+task security:secrets
 task docs:generate
 task docs:check
 ```
 
 `task docs:generate` updates the marked README catalog and inventory. `task docs:check` verifies the generated section and local Markdown links and anchors.
+
+`task security:secrets` scans the complete Git history reachable from HEAD. Pass one revision after `--` to scan its history instead. It uses the built-in rules, redacts findings, and fails if it detects a secret. A detection needs maintainer review. Share only redacted details and rotate an exposed credential through its owner. [Gitleaks documentation](https://github.com/gitleaks/gitleaks)
 
 `task validate:spec` uses the official validator pinned to an upstream commit and the checked-in dependency lock. The first setup needs GitHub and PyPI access or locally available locked dependencies. With the maintainer tools and dependencies available, `UV_OFFLINE=1 task ci` runs the complete suite offline. Hosted CI runs installer regressions on Linux and macOS and verifies analyzer downloads by checksum. [Validator configuration](tooling/spec/pyproject.toml) · [CI workflow](.github/workflows/validate.yml)
 

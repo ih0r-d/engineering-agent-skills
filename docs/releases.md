@@ -49,6 +49,8 @@ task changelog:check -- --rev main
 
 The changelog uses verified published toolkit releases. The release preview includes Conventional Commits for each proposed package and keeps independent skill history separate from toolkit history. Skill notes follow the stable ID across category moves and include changes to its package paths. Commits after the selected revision, draft releases, and bare tags do not contribute release boundaries. Versions come from the committed catalog. [git-cliff documentation](https://git-cliff.org/docs/)
 
+The reused validation workflow scans the selected source's complete Git history for secrets with checksum-verified Gitleaks 8.30.0. A finding blocks artifact preparation and publication. Scan the same revision locally with `task security:secrets -- REV`. [Local validation prerequisites](../CONTRIBUTING.md#verify-changes)
+
 ## Approval and repository settings
 
 1. Confirm public distribution is approved, including the current licensing decision. Create the `release-publication` environment with required reviewers and restrict deployments to the protected default branch. Configure the environment for independent review and disable bypass where available. The workflow checks that reviewers are configured before attesting or publishing.
