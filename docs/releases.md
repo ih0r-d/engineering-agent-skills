@@ -38,6 +38,17 @@ task release:tags:combined -- --rev main --all-skills --dry-run
 
 Pass `--apply` to create the missing annotated local tags in one transaction. Existing tags that resolve to the source commit remain in place. The preview prints the exact atomic push command for tags missing at origin and the inputs for a future approved workflow dispatch. Review the output before pushing.
 
+## Generate the changelog
+
+Install git-cliff 2.14.2 on your PATH. The prepare job installs the same version with a pinned checksum. Render or check the published toolkit changelog at an explicit committed upper bound.
+
+```sh
+task changelog:generate -- --rev main
+task changelog:check -- --rev main
+```
+
+The changelog uses verified published toolkit releases. The release preview includes Conventional Commits for each proposed package and keeps independent skill history separate from toolkit history. Skill notes follow the stable ID across category moves and include changes to its package paths. Commits after the selected revision, draft releases, and bare tags do not contribute release boundaries. Versions come from the committed catalog. [git-cliff documentation](https://git-cliff.org/docs/)
+
 ## Approval and repository settings
 
 1. Confirm public distribution is approved, including the current licensing decision. Create the `release-publication` environment with required reviewers and restrict deployments to the protected default branch. Configure the environment for independent review and disable bypass where available. The workflow checks that reviewers are configured before attesting or publishing.
@@ -62,5 +73,7 @@ Publication is serialized. It rechecks history and the existing approved tags, t
 After a failure, inspect Releases with maintainer access. Record confirmed draft IDs from the API or workflow log and supply `recover_drafts` if needed, for example `analyze-incident/v0.1.0=12345`. A matching draft resumes its missing asset uploads. A matching published release is verified and left in place. A draft with conflicting assets, a failed upload placeholder, or a mismatched provenance marker requires maintainer review. A new dispatch should use the updated `main` workflow with the same source revision, mode, and approved tags. Keep `attest: false` when the source and workflow commits differ.
 
 For recovery of the initial combined release, select revision `81b7c5b72d93f9fc8c0b1875266228eaafb98aa1`, mode `combined`, and `all_skills: true`. Leave `skills` empty. To publish, request `publish: true` with the original 25 approved tags and approve the publication environment when prompted. Keep the original tags at the verified source.
+
+After `0.1.0` is published, refresh the toolkit changelog. For a subsequent toolkit patch release, explicitly bump the toolkit to `0.1.1` in a separate change if release tooling fixes are the only changes. Keep the unchanged skill versions and select a toolkit-only release from the new versioned commit.
 
 For local dry-run coverage, run `python3 -B -m unittest discover -s tests -p 'test_release.py' -v`. These tests use disposable Git repositories and mocked GitHub operations. The planned marketplace tooling can consume each release's manifest and ZIP directly. [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace)

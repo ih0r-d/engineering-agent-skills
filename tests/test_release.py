@@ -108,6 +108,9 @@ class ReleaseTests(unittest.TestCase):
         root = patch.object(skills, "REPOSITORY", self.root)
         root.start()
         self.addCleanup(root.stop)
+        renderer = patch.object(release.changelog, "render_changes", return_value="")
+        renderer.start()
+        self.addCleanup(renderer.stop)
         self.git_env = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
                         "GIT_ALLOW_PROTOCOL": "", "GIT_TERMINAL_PROMPT": "0"}
         self.git("init", "-q")
@@ -262,6 +265,31 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(skills.SkillError, "regressed from 0.10.0 to 0.9.0"):
             release.prepare(plan, self.remote, self.bundle)
         self.assertFalse(self.bundle.exists())
+
+    def test_release_notes_use_separate_published_ranges_and_preserve_marker(self) -> None:
+        self.seed(self.commit, release.Target(None, "0.1.0"))
+        self.change("alpha", "0.2.0")
+        independent = self.record_commit()
+        self.seed(independent, release.Target("alpha", "0.2.0"))
+        self.change("alpha", "0.3.0")
+        self.catalog["version"] = "0.2.0"
+        commit = self.record_commit()
+        # A later successful independent release is outside the notes' source range.
+        self.change("alpha", "0.4.0")
+        later = self.record_commit()
+        self.seed(later, release.Target("alpha", "0.4.0"))
+        history = release.released_history(self.remote)
+        plan = release.plan_for_revision(commit, "combined", ["alpha"], False)
+        sums = self.workspace / "SHA256SUMS"
+        sums.write_text("Fixture checksum file", encoding="utf-8")
+        for target, baseline in zip(plan.targets, [independent, self.commit]):
+            notes = release.release_notes(plan, target, history, sums)
+            release.changelog.render_changes.assert_called_with(
+                commit, baseline, skill=target.skill,
+                path="skills/engineering/alpha" if target.skill else "",
+            )
+            self.assertEqual((commit, release.file_digest(sums)[1]), release.marker(notes, target.tag))
+            self.assertIn(f"Since `{baseline}`", notes)
 
     def test_renamed_repository_resolves_published_baselines(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))

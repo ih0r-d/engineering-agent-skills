@@ -30,11 +30,16 @@ class Origin:
     tags: dict[str, str]
 
 
-def read_origin() -> Origin:
+def repository_from_origin() -> str:
     urls = [git("remote", "get-url", *args, "--all", "origin").decode().splitlines() for args in ((), ("--push",))]
     matches = [GITHUB_ORIGIN.fullmatch(value[0]) if len(value) == 1 else None for value in urls]
     if not all(matches) or matches[0][1].lower() != matches[1][1].lower():
         raise SkillError("Configure one GitHub repository as both the fetch and push URL for origin")
+    return matches[0][1]
+
+
+def read_origin() -> Origin:
+    repository = repository_from_origin()
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https:ssh"}
     try:
         result = subprocess.run(["git", "ls-remote", "--symref", "origin", "HEAD", "refs/tags/*"],
@@ -56,7 +61,7 @@ def read_origin() -> Origin:
         raise SkillError("Could not determine the default branch and its commit at origin")
     tags = {ref.removeprefix(TAG_PREFIX): refs.get(ref + "^{}", oid) for ref, oid in refs.items()
             if ref.startswith(TAG_PREFIX) and not ref.endswith("^{}")}
-    return Origin(matches[0][1], branch, refs["HEAD"], tags)
+    return Origin(repository, branch, refs["HEAD"], tags)
 
 
 def require_clean() -> None:

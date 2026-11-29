@@ -130,6 +130,16 @@ tasks:
     cmds:
       - python3 -B tooling/release_tags.py combined {{.CLI_ARGS}}
 
+  changelog:generate:
+    desc: Generate the toolkit changelog from published release history
+    cmds:
+      - python3 -B tooling/changelog.py {{.CLI_ARGS}}
+
+  changelog:check:
+    desc: Check the toolkit changelog against published release history
+    cmds:
+      - python3 -B tooling/changelog.py --check {{.CLI_ARGS}}
+
   ci:
     desc: Run all required quality gates
     cmds:
