@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from dataclasses import dataclass
 import hashlib
 import os
@@ -84,18 +85,9 @@ def csv(value: str, label: str) -> list[str]:
     return entries
 
 
-def plan_from_env(env: dict[str, str]) -> Plan:
-    revision = env.get("RELEASE_REVISION") or env.get("GITHUB_SHA", "")
-    if not SHA.fullmatch(revision):
-        raise SkillError("Select a full lowercase Git commit SHA or use the dispatch commit")
-    mode = env.get("RELEASE_MODE", "toolkit")
-    names = csv(env.get("RELEASE_SKILLS", ""), "Skills")
-    all_skills = flag(env, "RELEASE_ALL_SKILLS")
+def plan_for_revision(revision: str, mode: str, names: list[str], all_skills: bool, publish: bool = False) -> Plan:
     if all_skills and names:
         raise SkillError("Choose either selected skills or all skills")
-    publish = flag(env, "RELEASE_PUBLISH")
-    if flag(env, "RELEASE_ATTEST") and (not publish or revision != env.get("GITHUB_SHA")):
-        raise SkillError("Attestation requires explicit publication and the workflow dispatch commit")
     commit, snapshot = versioning.baseline_snapshot(revision)
     if snapshot.catalog["version"] is None:
         raise SkillError("The release source must have a versioned catalog")
@@ -103,12 +95,26 @@ def plan_from_env(env: dict[str, str]) -> Plan:
     targets = [Target(name, snapshot.packages[name].version) for name in selected]
     if mode in {"toolkit", "combined"}:
         targets.append(Target(None, snapshot.catalog["version"]))
+    return Plan(commit, snapshot, targets, publish)
+
+
+def plan_from_env(env: dict[str, str]) -> Plan:
+    revision = env.get("RELEASE_REVISION") or env.get("GITHUB_SHA", "")
+    if not SHA.fullmatch(revision):
+        raise SkillError("Select a full lowercase Git commit SHA or use the dispatch commit")
+    mode = env.get("RELEASE_MODE", "toolkit")
+    names = csv(env.get("RELEASE_SKILLS", ""), "Skills")
+    all_skills = flag(env, "RELEASE_ALL_SKILLS")
+    publish = flag(env, "RELEASE_PUBLISH")
+    if flag(env, "RELEASE_ATTEST") and (not publish or revision != env.get("GITHUB_SHA")):
+        raise SkillError("Attestation requires explicit publication and the workflow dispatch commit")
+    plan = plan_for_revision(revision, mode, names, all_skills, publish)
     approved = set(csv(env.get("RELEASE_APPROVED_TAGS", ""), "Approved tags"))
-    expected = {target.tag for target in targets} if publish else set()
+    expected = {target.tag for target in plan.targets} if publish else set()
     if approved != expected:
         raise SkillError(f"Approved tags must match the requested publication exactly: {', '.join(sorted(expected)) or '(none)'}")
     recovery_ids(env, expected)
-    return Plan(commit, snapshot, targets, publish)
+    return plan
 
 
 def recovery_ids(env: dict[str, str], approved: set[str]) -> dict[str, int]:
@@ -205,7 +211,8 @@ def released_history(remote: GitHub) -> History:
     return history
 
 
-def check_plan(plan: Plan, history: History, remote: GitHub, *, require_tags: bool = False) -> None:
+def check_plan(plan: Plan, history: History, tag_commit: Callable[[str], str | None],
+               *, require_tags: bool = False) -> None:
     toolkit = any(target.skill is None for target in plan.targets)
     issues = []
     if toolkit and history.toolkit is not None:
@@ -215,7 +222,7 @@ def check_plan(plan: Plan, history: History, remote: GitHub, *, require_tags: bo
         baseline = history.skills[name].snapshot.packages[name]
         issues.extend(versioning.released_skill_issues(name, baseline, plan.snapshot.packages[name]))
     for target in plan.targets:
-        commit = remote.tag_commit(target.tag)
+        commit = tag_commit(target.tag)
         if commit is None and (require_tags or target.tag in history.releases):
             issues.append(f"Expected existing approved tag {target.tag}")
         elif commit is not None and commit != plan.commit:
@@ -268,7 +275,7 @@ def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> s
 
 def prepare(plan: Plan, remote: GitHub, output: Path) -> None:
     history = released_history(remote)
-    check_plan(plan, history, remote, require_tags=plan.publish)
+    check_plan(plan, history, remote.tag_commit, require_tags=plan.publish)
     if output.exists():
         raise SkillError("Choose a new output directory for the release bundle")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -385,7 +392,7 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
     branch = authorize(plan, env, remote)
     expected = bundle_files(plan, output)
     history = released_history(remote)
-    check_plan(plan, history, remote, require_tags=True)
+    check_plan(plan, history, remote.tag_commit, require_tags=True)
 
     # Inspect every existing release before creating or changing any draft.
     pending = {}
@@ -467,7 +474,7 @@ def main() -> int:
             if args.authorize:
                 remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
                 authorize(plan, env, remote)
-                check_plan(plan, released_history(remote), remote, require_tags=True)
+                check_plan(plan, released_history(remote), remote.tag_commit, require_tags=True)
             print(f"Verified {len(plan.targets)} release batches from {plan.commit}")
         else:
             remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))

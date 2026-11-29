@@ -80,10 +80,10 @@ def apply_bump(args: argparse.Namespace) -> list[tuple[str, str, str]]:
     return changes
 
 
-def git(*args: str) -> bytes:
+def git(*args: str, input_data: bytes | None = None) -> bytes:
     env = {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": ""}
     try:
-        return subprocess.run(["git", *args], cwd=skills.REPOSITORY, env=env, check=True,
+        return subprocess.run(["git", *args], cwd=skills.REPOSITORY, env=env, check=True, input=input_data,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
     except subprocess.CalledProcessError as error:
         raise skills.SkillError(os.fsdecode(error.stderr).strip() or "Git command failed") from error
