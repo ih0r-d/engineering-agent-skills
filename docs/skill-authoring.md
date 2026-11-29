@@ -35,9 +35,9 @@ For workflows with multiple modes, state which mode allows edits and what requir
 1. Identify the requested outcome and whether the user asked for review, planning, or implementation. Inspect only relevant skills, project conventions, and source material; expand scope when findings require it.
 2. Confirm the capability is recurring and distinct. Review adjacent descriptions for overlap, define what belongs here, and preserve IDs and contracts when revising. Extend an existing workflow's references when the objective and outcome already fit.
 3. Draft activation conditions and an operational workflow with concrete defaults, risks, gotchas, authorization, and observable success criteria.
-4. Add references only for specialized detail with a clear loading trigger. Add scripts only for reusable deterministic work; ensure predictable exit codes, useful errors, non-interactive use, documented dependencies and side effects, and dry-run support when appropriate. Test bundled scripts. Add assets only when a reusable template or data file has practical value.
+4. Add references only for specialized detail with a clear loading trigger. Keep any gotcha that protects the common path in the entrypoint. Add scripts only for reusable deterministic work; ensure predictable exit codes, useful errors, non-interactive use, documented dependencies and side effects, and dry-run support when appropriate. Document the working directory and test scripts from a disposable consumer checkout. Add assets only when a reusable template or data file has practical value.
 5. Review for correctness, portability, clarity, duplication, and context cost. Inspect only task-relevant files; preserve unrelated changes; reuse tooling; do not install dependencies without justification. Stop when evidence is sufficient and report uncertainty rather than inventing results.
-6. Verify format and links with repository checks. Add focused regression coverage for changed behavior. Evaluate activation and output behavior separately from structural validation.
+6. Validate format and resource paths, then verify that the package works by itself, respects edit and external side-effect boundaries, and preserves consumer policy. Check generated catalog and evaluation consistency. Evaluate activation and output behavior separately from structural validation.
 
 ## Evaluation
 

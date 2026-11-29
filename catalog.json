@@ -121,24 +121,6 @@
           "version": "0.1.0"
         }
       ]
-    },
-    {
-      "id": "ai-engineering",
-      "name": "AI Engineering",
-      "skills": [
-        {
-          "id": "author-skills",
-          "version": "0.1.0"
-        },
-        {
-          "id": "evaluate-skills",
-          "version": "0.1.0"
-        },
-        {
-          "id": "manage-agent-context",
-          "version": "0.1.0"
-        }
-      ]
     }
   ]
 }

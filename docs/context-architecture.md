@@ -33,11 +33,11 @@ These templates are examples, not active toolkit policy or installed skills. The
 ## Context selection
 
 1. Identify the requested outcome, authorization, and applicable project instructions.
-2. Inspect the smallest relevant part of the codebase and its contracts; expand only when evidence requires it.
+2. Start with current authoritative project instructions, approved requirements and contracts at the relevant revision. Inspect the smallest relevant part of the codebase; expand only when evidence requires it. Recheck a stale summary against the source if the contract or revision changed.
 3. Activate relevant skills using their descriptions and use the skill workflow to choose supporting resources.
 4. Read only references needed for the current decision. Reuse already available evidence instead of repeatedly opening unchanged files.
 5. Use existing project commands for verification. Run skill scripts only when relevant and authorized.
-6. Preserve constraints, decisions, changed paths, check results and unresolved issues when compacting or handing off context.
+6. Preserve the exact repository revision, governing requirements and constraints, affected paths, unresolved decisions, and the next safe action. For verification, retain the actual command, outcome and evidence location. Distinguish passed, failed, skipped and unexecuted checks.
 
 Bundled scripts and assets are optional resources: select them only when the task calls for that operation or deliverable. A script can remain independent of its future caller, including a Git hook, CI job, or agent hook; this repository does not install hook registrations or client-specific configuration.
 

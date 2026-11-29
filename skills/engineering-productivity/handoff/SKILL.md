@@ -7,9 +7,9 @@ description: Prepare or review engineering handoffs using verified repository st
 
 ## Workflow
 
-1. Identify the recipient, purpose, and handoff scope. Inspect current repository state and relevant change history when available.
-2. Summarize completed work and decisions with evidence, including revision identifiers and affected contracts when known.
-3. Record executed checks and actual results separately from skipped, failed, or unverified checks. Load the reference for incomplete or risky work.
+1. Identify the recipient, purpose, and handoff scope. Verify the exact repository revision and working-tree state when available.
+2. Summarize completed work and decisions with evidence. Point to the current governing requirements, constraints and affected contracts.
+3. Record the command and actual outcome for each executed check. Distinguish passed, failed, skipped and unexecuted checks. Load the reference for incomplete or risky work.
 4. Identify unfinished work, blockers, prerequisites, and a safe next action. Preserve unrelated changes and highlight partial operations.
 5. Check that the recipient can locate evidence and resume without relying on unstated context.
 

@@ -23,6 +23,7 @@ PRODUCT_NAME = "engineering-agent-skills"
 STABLE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 MARKER = ".engineering-agent-skills.json"
 AGENT_DIRECTORIES = {"codex": Path(".agents/skills"), "claude": Path(".claude/skills")}
+RETIRED_AI_SKILLS = frozenset({"author-skills", "evaluate-skills", "manage-agent-context"})
 INLINE_LINK = re.compile(r"\]\((?:<([^<>\n]+)>|((?:\\[()]|\([^()\n]*\)|[^\s()])+))(?=[\s)])")
 CODE_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
@@ -210,7 +211,7 @@ def catalog_layout_issues(
     return issues
 
 
-def select_skills(args: argparse.Namespace, targets: list[Path]) -> list[str]:
+def select_skills(args: argparse.Namespace) -> list[str]:
     available = [path.name for path in skill_directories()]
     if args.all:
         if not available:
@@ -221,10 +222,9 @@ def select_skills(args: argparse.Namespace, targets: list[Path]) -> list[str]:
 
     if not names:
         raise SkillError("Provide at least one skill name with --skill.")
+    selectable = set(catalog_skill_paths()) | RETIRED_AI_SKILLS if args.command == "uninstall" else set(available)
     for name in names:
-        if valid_name(name) and (name in available or (
-                args.command == "uninstall" and any(os.path.lexists(target / name) for target in targets)
-        )):
+        if valid_name(name) and name in selectable:
             continue
         raise SkillError(f"Unknown skill {name!r}. Available: {', '.join(available)}")
     return names
@@ -343,7 +343,7 @@ def install(source: Path, destination: Path, mode: str, digest: str | None) -> N
 
 def apply_selection(args: argparse.Namespace) -> None:
     targets = agent_targets(args)
-    names = select_skills(args, targets)
+    names = select_skills(args)
     installing = args.command == "install"
     digests = {}
     if installing:
@@ -358,7 +358,8 @@ def apply_selection(args: argparse.Namespace) -> None:
     # Reject known conflicts across the selection before changing any destination.
     plan = []
     for name in names:
-        source = skill_path(name)
+        # Known retired paths are available only for explicit, ownership-checked removal.
+        source = skill_path(name) if installing or name not in RETIRED_AI_SKILLS else SKILLS / "ai-engineering" / name
         for target in targets:
             destination = target / name
             mode = owned_mode(source, destination) if os.path.lexists(destination) else None

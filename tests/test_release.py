@@ -202,6 +202,21 @@ class ReleaseTests(unittest.TestCase):
                     self.assertEqual(target.skill, manifest["artifacts"][0]["skill_id"])
                 self.assertEqual([], self.remote.events)
 
+    def test_retiring_skill_keeps_historical_plan_and_existing_tag_protection(self) -> None:
+        options = {"RELEASE_MODE": "combined", "RELEASE_ALL_SKILLS": "true"}
+        historical = release.plan_from_env(self.env(**options))
+        self.catalog["categories"][0]["skills"].pop()
+        shutil.rmtree(self.root / "skills/engineering/beta")
+        refined = self.record_commit()
+        current = release.plan_from_env(self.env(RELEASE_REVISION=refined, **options))
+        self.assertEqual(["alpha/v0.1.0", "v0.1.0"], [target.tag for target in current.targets])
+        self.assertEqual(["alpha/v0.1.0", "beta/v0.1.0", "v0.1.0"], [target.tag for target in historical.targets])
+        self.remote.tags.update({target.tag: self.commit for target in historical.targets})
+        with self.assertRaisesRegex(skills.SkillError, r"Tag v0\.1\.0 already points to a different commit"):
+            release.prepare(current, self.remote, self.bundle)
+        self.assertFalse(self.bundle.exists())
+        self.assertEqual([], self.remote.events)
+
     def test_input_validation_rejects_missing_selection_injection_and_wrong_approval(self) -> None:
         for options in ({"RELEASE_REVISION": "HEAD"}, {"RELEASE_MODE": "other"}, {"RELEASE_MODE": "skills"},
                         {"RELEASE_MODE": "skills", "RELEASE_SKILLS": "alpha; echo unsafe"},

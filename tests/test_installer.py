@@ -119,20 +119,59 @@ class InstallerTests(unittest.TestCase):
                 self.assertEqual(0, removed.returncode, removed.stderr)
                 self.assertFalse(any(os.path.lexists(target) for target in targets))
 
-    def test_author_skills_copy_is_self_contained_and_valid(self) -> None:
-        args = ("--agent", "codex", "--target", str(self.project), "--skill", "author-skills", "--mode", "copy")
-        installed = run_cli("install", *args)
-        self.assertEqual(0, installed.returncode, installed.stderr)
-        target = self.project / ".agents/skills/author-skills"
-        self.assertTrue(target.is_dir())
-        self.assertFalse(target.is_symlink())
-        standalone = self.project / "standalone-author-skills"
-        shutil.copytree(target, standalone)
-        (standalone / skills.MARKER).unlink()
-        self.assertEqual([], skills.validate_skill(standalone))
-        removed = run_cli("uninstall", "--agent", "codex", "--target", str(self.project),
-                          "--skill", "author-skills")
+    def test_retired_packages_leave_catalog_but_support_explicit_uninstall(self) -> None:
+        retired = ("author-skills", "evaluate-skills", "manage-agent-context")
+        args = ("--agent", "all", "--target", str(self.project))
+        listing = run_cli("list")
+        self.assertEqual(0, listing.returncode, listing.stderr)
+        self.assertTrue(set(retired).isdisjoint(listing.stdout.splitlines()))
+        paths = []
+        for name in retired:
+            source = self.project.parent / "old-snapshot" / name
+            source.mkdir(parents=True)
+            (source / "SKILL.md").write_text(f"Historical fixture for {name}\n", encoding="utf-8")
+            copied = self.project / ".claude/skills" / name
+            skills.install(source, copied, "copy", skills.tree_digest(source))
+            linked = self.project / ".agents/skills" / name
+            linked.parent.mkdir(parents=True, exist_ok=True)
+            original_path = skills.SKILLS / "ai-engineering" / name
+            linked.symlink_to(os.path.relpath(original_path, linked.parent), target_is_directory=True)
+            self.assertFalse(linked.exists())
+            paths.extend((linked, copied))
+        selection = (*args, "--skill", ",".join(retired))
+        self.assertNotEqual(0, run_cli("install", *selection, "--dry-run").returncode)
+        for command in ("install", "uninstall"):
+            defaults = run_cli(command, *args, "--all", "--dry-run")
+            self.assertEqual(0, defaults.returncode, defaults.stderr)
+            self.assertTrue(all(name not in defaults.stdout for name in retired))
+        preview = run_cli("uninstall", *selection, "--dry-run")
+        self.assertEqual(0, preview.returncode, preview.stderr)
+        self.assertTrue(all(os.path.lexists(path) for path in paths))
+        removed = run_cli("uninstall", *selection)
         self.assertEqual(0, removed.returncode, removed.stderr)
+        self.assertFalse(any(os.path.lexists(path) for path in paths))
+
+    def test_retired_uninstall_preserves_modified_copies_and_unmanaged_paths(self) -> None:
+        name = "evaluate-skills"
+        source = self.project.parent / name
+        source.mkdir()
+        (source / "SKILL.md").write_text("Historical fixture\n", encoding="utf-8")
+        copied = self.project / ".agents/skills" / name
+        skills.install(source, copied, "copy", skills.tree_digest(source))
+        unmanaged = self.project / ".claude/skills" / name
+        unmanaged.mkdir(parents=True)
+        (unmanaged / "SKILL.md").write_text("Local user content\n", encoding="utf-8")
+        args = ("--target", str(self.project), "--skill", name)
+        conflict = run_cli("uninstall", *args, "--agent", "all")
+        self.assertIn("unmanaged", conflict.stderr)
+        self.assertNotEqual(0, conflict.returncode)
+        self.assertTrue((copied / skills.MARKER).is_file())
+        (copied / "SKILL.md").write_text("Local edit\n", encoding="utf-8")
+        conflict = run_cli("uninstall", *args, "--agent", "codex")
+        self.assertIn("local changes", conflict.stderr)
+        self.assertNotEqual(0, conflict.returncode)
+        self.assertEqual("Local edit\n", (copied / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertEqual("Local user content\n", (unmanaged / "SKILL.md").read_text(encoding="utf-8"))
 
     def test_bundled_script_and_asset_survive_copy_and_symlink_installation(self) -> None:
         for mode in ("symlink", "copy"):
@@ -199,7 +238,7 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse((self.project / ".agents").exists())
 
     def test_legacy_symlink_migration_dry_run_leaves_link_untouched(self) -> None:
-        name = "author-skills"
+        name = "review-code"
         link = self.project / ".agents/skills" / name
         legacy_target = os.path.relpath(skills.SKILLS / name, link.parent)
         link.parent.mkdir(parents=True)

@@ -4,7 +4,7 @@
 [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-57534e)](https://agentskills.io/specification)
 [![Made in Ukraine 🇺🇦](https://img.shields.io/badge/Made%20in-Ukraine-FFD700?labelColor=0057B7)](CONTRIBUTING.md#project-values)
 
-Portable engineering workflows for coding agents. Each skill guides a task from scope through verification, with focused technical references for agents to consult as needed.
+Engineering workflows for specification-driven software delivery and evidence-based maintenance. Use each skill independently for requirements, technical decisions, implementation, verification, reliability, builds, releases, or deployment. Select technical references for the task and the project's actual stack.
 
 [Get started](#quick-start) · [Skill catalog](#skill-catalog) · [Contributing](CONTRIBUTING.md)
 
@@ -34,7 +34,7 @@ flowchart LR
 
 **Development version:** `0.1.0`
 
-**Inventory:** 24 skills · 7 categories · 83 references · 7 assets · 1 script · 148 evaluation cases.
+**Inventory:** 21 skills · 6 categories · 78 references · 7 assets · 1 script · 134 evaluation cases.
 
 | Category | Skills |
 | --- | --- |
@@ -44,7 +44,6 @@ flowchart LR
 | Testing and Quality Assurance | [`test-code`](skills/testing-and-quality-assurance/test-code/SKILL.md) · [`review-security`](skills/testing-and-quality-assurance/review-security/SKILL.md) |
 | Software Delivery | [`maintain-build`](skills/software-delivery/maintain-build/SKILL.md) · [`maintain-containers`](skills/software-delivery/maintain-containers/SKILL.md) · [`manage-ci-cd`](skills/software-delivery/manage-ci-cd/SKILL.md) · [`manage-git`](skills/software-delivery/manage-git/SKILL.md) · [`release-software`](skills/software-delivery/release-software/SKILL.md) · [`deploy`](skills/software-delivery/deploy/SKILL.md) |
 | Engineering Productivity | [`clarify-requirements`](skills/engineering-productivity/clarify-requirements/SKILL.md) · [`write-spec`](skills/engineering-productivity/write-spec/SKILL.md) · [`plan-work`](skills/engineering-productivity/plan-work/SKILL.md) · [`write-docs`](skills/engineering-productivity/write-docs/SKILL.md) · [`handoff`](skills/engineering-productivity/handoff/SKILL.md) |
-| AI Engineering | [`author-skills`](skills/ai-engineering/author-skills/SKILL.md) · [`evaluate-skills`](skills/ai-engineering/evaluate-skills/SKILL.md) · [`manage-agent-context`](skills/ai-engineering/manage-agent-context/SKILL.md) |
 
 <!-- END GENERATED SKILL CATALOG -->
 
