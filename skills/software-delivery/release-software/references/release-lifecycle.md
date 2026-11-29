@@ -7,7 +7,9 @@ environments.
 
 - Establish the source commit, target channel, support line, intended consumers, and repository
   version policy before selecting a version. Do not infer the shipped baseline from the highest
-  local tag alone.
+  local tag alone. Verify provenance and record confidence when release evidence is stale. Inspect
+  compatibility across interfaces, CLI flags, configuration, formats, dependencies, and supported
+  platforms.
 - SemVer starts with a declared public API. Versions `0.y.z` represent initial development, when
   that API can still change. Follow the project's documented policy for increments during this
   period. Version `1.0.0` establishes the public API for stable releases. After that, incompatible
@@ -24,7 +26,8 @@ environments.
 
 - Verify the intended commit passed required quality gates for the actual release matrix, including
   supported runtimes and packaging targets. Distinguish skipped, stale, and missing jobs from
-  passing evidence.
+  passing evidence. Inspect trigger filters, pinned inputs, artifact handoffs, and protected
+  environments. Verify least-privilege credential wiring without reading its values.
 - Build a candidate once where the pipeline supports it. Record artifact coordinates or image
   digest, source revision, build identity, and required signatures or provenance. Promote the same
   verified artifact between environments instead of rebuilding it with environment-specific source
@@ -34,7 +37,9 @@ environments.
   rollback compatibility.
 - For a failed or partial release, inspect which identities were tagged, uploaded, or made visible
   before retrying. Prefer a corrective release or documented registry recovery when an immutable
-  artifact cannot be replaced.
+  artifact cannot be replaced. Record which actors can recover at each partial-failure point.
+  Restore running workloads to a verified digest only when the platform and data changes support it.
+  Registry-supported yanking and corrective releases have different downstream effects.
 - Keep release and deployment outcomes separate: an artifact may be valid and published while the
   environment rollout is not yet approved or complete.
 
@@ -42,7 +47,9 @@ environments.
 
 Record the candidate commit, version/channel, artifact identities, completed and skipped gates,
 publishing state, recovery owner, and remaining actions. Treat tags, pushes, signing, publishing,
-and production workflow dispatch as distinct authorized operations.
+secret rotation, and production workflow dispatch as distinct authorized operations. Inspect
+commands, hooks and triggers for publishing side effects, including nominal preflight steps. Verify
+published coordinates, platform variants and applicable attestations after execution.
 
 Sources: [Semantic Versioning 2.0.0](https://semver.org/),
 [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations)

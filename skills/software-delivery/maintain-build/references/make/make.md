@@ -5,8 +5,9 @@ Make implementation; GNU-specific behavior and flags are not automatically porta
 Make variants.
 
 - Identify the default target and directory from which the project invokes Make. Model file outputs
-  with prerequisites that affect them; mark action-only targets `.PHONY` so a same-named file does
-  not suppress the action.
+  with prerequisites that affect them. Use order-only prerequisites for output directories whose
+  timestamps should not trigger rebuilds, and mark action-only targets `.PHONY` so a same-named file
+  does not suppress the action.
 - Use prerequisites to express required ordering and parallel dependencies. A serial success does
   not prove correctness under `make -j`; inspect shared outputs and missing edges.
 - Check automatic variables and shell expansion separately. Make uses `$@`, `$<`, and `$$` for shell

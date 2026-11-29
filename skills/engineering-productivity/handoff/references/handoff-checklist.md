@@ -1,16 +1,8 @@
-# Engineering Handoff Checklist
+# Handoff checks for incomplete work
 
-| Concern   | Include                                                   |
-| --------- | --------------------------------------------------------- |
-| State     | Branch, revision, clean or dirty tree when verified.      |
-| Changes   | Outcome, affected paths, relevant contracts.              |
-| Decisions | Rationale, alternatives, and unresolved choices.          |
-| Checks    | Commands, actual outcomes, skipped or unavailable checks. |
-| Recovery  | Partial operations, blockers, and safe next steps.        |
-
-## Gotchas
-
-- A local commit does not imply a merged pull request or successful hosted CI.
-- Passing fixture checks do not imply live agent behavior was evaluated.
-- Report dirty files and partial operations rather than suggesting destructive cleanup.
-- Link non-sensitive evidence instead of embedding complete logs.
+- Compare the checked-out revision and tree state with the intended handoff source. Distinguish a
+  local commit, a merged change, and a hosted check result using evidence for each.
+- For interrupted operations, record which effects occurred and what is safe to resume. Preserve
+  local changes and partial state while confirming the recovery path.
+- Treat offline fixture verification and observed agent behavior as separate evidence. Link relevant
+  non-sensitive records and summarize the result.

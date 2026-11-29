@@ -15,10 +15,5 @@
 - A path filter can leave a required check pending; verify provider behavior before changing
   triggers.
 - A passing local linter does not establish hosted execution success.
-- Avoid interpolating untrusted event values directly into shell source.
-- Keep trusted publishing steps separate from untrusted pull request execution.
-
-## Official guidance
-
-- [GitHub Actions security hardening](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions)
-- [GitHub Actions workflow syntax](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions)
+- Trace where untrusted code and data cross a privileged boundary. Verify provider-specific
+  protections at the event, input, runner and artifact handoff.
