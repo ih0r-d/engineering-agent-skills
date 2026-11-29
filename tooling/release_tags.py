@@ -11,23 +11,19 @@ import subprocess
 import sys
 
 import package_skills as packaging
-import release
 import skills
-from github_release import GitHub, SHA
+from release_plan import Plan, plan_for_revision, target_from_tag
 from skills import SkillError, version_parts
 from versioning import baseline_snapshot, git
 
-GITHUB_ORIGIN = re.compile(r"(?:git@github\.com:|ssh://git@github\.com/|https://github\.com/)"
-                           r"([A-Za-z0-9-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?")
 TAG_PREFIX = "refs/tags/"
 
 
 @dataclass(frozen=True)
 class Origin:
-    repository: str
     branch: str
     tip: str
-    tags: dict[str, str]
+    tags: dict[str, TagRef]
 
 
 @dataclass(frozen=True)
@@ -57,17 +53,15 @@ def remote_name(name: str) -> str:
     return name
 
 
-def repository_from_origin(remote: str = "origin") -> str:
-    urls = [git("remote", "get-url", *args, "--all", remote).decode().splitlines()
-            for args in ((), ("--push",))]
-    matches = [GITHUB_ORIGIN.fullmatch(value[0]) if len(value) == 1 else None for value in urls]
-    if not all(matches) or matches[0][1].lower() != matches[1][1].lower():
-        raise SkillError(f"Configure one GitHub repository as both the fetch and push URL for {remote}")
-    return matches[0][1]
+def require_same_remote(remote: str) -> None:
+    fetch = git("remote", "get-url", "--all", remote).decode().splitlines()
+    push = git("remote", "get-url", "--push", "--all", remote).decode().splitlines()
+    if len(fetch) != 1 or fetch != push:
+        raise SkillError(f"Configure one identical fetch and push URL for {remote}")
 
 
 def network_git(args: list[str]) -> str:
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https:ssh"}
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https:ssh:file"}
     return subprocess.run(["git", *args], cwd=skills.REPOSITORY, env=env, capture_output=True,
                           check=True, text=True, timeout=30).stdout
 
@@ -86,7 +80,7 @@ def read_remote_refs(remote: str, *, default_branch: bool = False) -> tuple[str,
         if separator and ref == "HEAD" and not branch and value.startswith("ref: refs/heads/"):
             branch = value.removeprefix("ref: refs/heads/")
         elif (separator and (ref == "HEAD" or ref.startswith(TAG_PREFIX))
-              and SHA.fullmatch(value) and ref not in refs):
+              and re.fullmatch(r"[0-9a-f]{40}", value) and ref not in refs):
             refs[ref] = value
         else:
             raise SkillError(f"{remote} returned incomplete or duplicate refs")
@@ -108,12 +102,11 @@ def remote_inventory(remote: str, refs: dict[str, str] | None = None) -> dict[st
 
 
 def read_origin() -> Origin:
-    repository = repository_from_origin()
+    require_same_remote("origin")
     branch, refs = read_remote_refs("origin", default_branch=True)
     if not branch or "HEAD" not in refs:
         raise SkillError("Could not determine the default branch and its commit at origin")
-    return Origin(repository, branch, refs["HEAD"],
-                  {tag: item.peeled for tag, item in remote_inventory("origin", refs).items()})
+    return Origin(branch, refs["HEAD"], remote_inventory("origin", refs))
 
 
 def require_clean() -> None:
@@ -133,68 +126,68 @@ def local_inventory() -> dict[str, TagRef]:
     return tags
 
 
-def local_tags() -> dict[str, tuple[str, str]]:
-    return {tag: (item.object_id, item.peeled) for tag, item in local_inventory().items()}
-
-
-def check_conflicts(plan: release.Plan, local: dict[str, tuple[str, str]], origin: Origin) -> None:
+def check_conflicts(plan: Plan, local: dict[str, TagRef], origin: Origin) -> None:
     for target in plan.targets:
         tag = target.tag
         for label, refs in (("local", local), ("origin", origin.tags)):
             if any(other.startswith(tag + "/") or tag.startswith(other + "/") for other in refs):
                 raise SkillError(f"Tag {tag} conflicts with the {label} ref namespace")
-        if tag in local and local[tag][1] != plan.commit:
-            raise SkillError(f"Local tag {tag} already points to a different object")
-        if tag in origin.tags and origin.tags[tag] != plan.commit:
-            raise SkillError(f"Origin tag {tag} already points to a different object")
+            ref = refs.get(tag)
+            if ref and (ref.kind != "annotated" or ref.peeled != plan.commit):
+                raise SkillError(f"Tag {tag} at {label} must be annotated and peel to {plan.commit}")
+        if tag in local and tag in origin.tags and local[tag] != origin.tags[tag]:
+            raise SkillError(f"Conflicting local and origin identities for {tag}")
 
 
-def write_tags(plan: release.Plan, local: dict[str, tuple[str, str]], origin: Origin) -> None:
+def write_tags(plan: Plan, local: dict[str, TagRef], origin: Origin) -> dict[str, TagRef]:
     require_clean()
     missing = [target for target in plan.targets if target.tag not in local and target.tag not in origin.tags]
     if not missing:
-        return
+        return local
     tagger = git("var", "GIT_COMMITTER_IDENT").decode().strip()
     commands = ["start"]
+    created = {}
     for target in plan.targets:
         if target.tag in local:
-            commands.append(f"verify {TAG_PREFIX}{target.tag} {local[target.tag][0]}")
+            commands.append(f"verify {TAG_PREFIX}{target.tag} {local[target.tag].object_id}")
     for target in missing:
         annotation = f"object {plan.commit}\ntype commit\ntag {target.tag}\ntagger {tagger}\n\nRelease {target.title}\n"
         obj = git("mktag", input_data=annotation.encode()).decode().strip()
+        created[target.tag] = TagRef(obj, plan.commit, "annotated")
         commands.append(f"create {TAG_PREFIX}{target.tag} {obj}")
-    git("update-ref", "-m", "Prepare release tags", "--stdin",
+    git("update-ref", "-m", "Prepare release tags", "--no-deref", "--stdin",
         input_data=("\n".join([*commands, "prepare", "commit"]) + "\n").encode())
+    return local | created
 
 
-def plan_tags(revision: str, mode: str, names: list[str], all_skills: bool,
-              origin: Origin, remote: GitHub) -> release.Plan:
-    plan = release.plan_for_revision(revision, mode, names, all_skills)
+def plan_tags(revision: str, mode: str, names: list[str], all_skills: bool, origin: Origin) -> Plan:
+    plan = plan_for_revision(revision, mode, names, all_skills)
     try:
         git("merge-base", "--is-ancestor", plan.commit, origin.tip)
     except SkillError as error:
         raise SkillError("The release source must be reachable from the origin default branch. Fetch origin and retry.") from error
-    history = release.released_history(remote)
-    release.check_plan(plan, history, origin.tags.get)
-    for target in plan.targets:
-        record = history.releases.get(target.tag)
-        if record and release.marker(record.get("body"), target.tag)[0] != plan.commit:
-            raise SkillError(f"Existing release {target.tag} records a different source commit")
     return plan
 
 
-def describe(plan: release.Plan, origin: Origin, local: dict[str, tuple[str, str]],
-             mode: str, all_skills: bool, applied: bool) -> str:
+def describe(plan: Plan, origin: Origin, local: dict[str, TagRef],
+             mode: str, all_skills: bool, created: set[str]) -> str:
     lines = [f"Source: {plan.commit}", f"Dispatch from: {origin.branch}"]
     pending = []
     for target in plan.targets:
-        present = target.tag in origin.tags
-        state = ("already at origin" if present else "already local" if target.tag in local
-                 else "created locally" if applied else "would create locally")
-        lines.append(f"  {target.tag}: {state}")
-        if not present:
-            pending.append(TAG_PREFIX + target.tag)
-    command = shlex.join(["git", "push", "--atomic", "origin", *pending]) if pending else "(all tags already at origin)"
+        tag = target.tag
+        state = ("already at origin" if tag in origin.tags else "created locally" if tag in created
+                 else "already local" if tag in local else "would create locally")
+        lines.append(f"  {tag}: {state}")
+        if tag not in origin.tags:
+            pending.append(tag)
+    if not pending:
+        command = "(all tags already at origin)"
+    elif not all(tag in local for tag in pending):
+        command = "(run tag preparation with --apply to obtain object IDs for new tags)"
+    else:
+        command = shlex.join(["git", "push", "--atomic", "--no-follow-tags", "--no-mirror",
+                              *(f"--force-with-lease={TAG_PREFIX}{tag}:" for tag in pending),
+                              "--", "origin", *(f"{local[tag].object_id}:{TAG_PREFIX}{tag}" for tag in pending)])
     lines.extend(["", f"Atomic push: {command}", "", f"mode: {mode}", f"revision: {plan.commit}",
                   "skills: " + ("" if all_skills else ",".join(t.skill for t in plan.targets if t.skill)),
                   f"all_skills: {str(all_skills).lower()}", "publish: true", "attest: false", "recover_drafts: ",
@@ -214,7 +207,7 @@ def filter_tags(entries: list[TagEntry], *, version: str | None, skill: str | No
     for entry in entries:
         if version or skill or product:
             try:
-                target = release.target_from_tag(entry.tag)
+                target = target_from_tag(entry.tag)
             except SkillError:
                 continue
             if (target is None or (version and target.version != version)
@@ -270,27 +263,6 @@ def deletion_selection(entries: list[TagEntry], revision: str, version: str | No
                for ref in (entry.local, entry.remote)):
             raise SkillError(f"{entry.tag} must be annotated and peel to {commit}\n{describe_inventory([entry])}")
     return commit, selected
-
-
-def verify_release_metadata(api: GitHub, repository: str, tags: set[str]) -> None:
-    metadata = api.request("")
-    identity = metadata.get("full_name") if isinstance(metadata, dict) else None
-    if not isinstance(identity, str) or identity.lower() != repository.lower():
-        raise SkillError("GitHub did not confirm the configured repository identity")
-    permissions = metadata.get("permissions")
-    if not isinstance(permissions, dict) or permissions.get("push") is not True:
-        raise SkillError("GitHub must confirm push access to verify draft visibility")
-    for record in api.releases():
-        tag = record.get("tag_name")
-        if not isinstance(tag, str) or not tag:
-            raise SkillError("GitHub returned an incomplete release record")
-        if tag not in tags:
-            continue
-        if record.get("immutable") is True or record.get("draft") is False:
-            raise SkillError(f"{tag} belongs to a published or immutable release")
-        if record.get("draft") is not True or record.get("immutable") is not False:
-            raise SkillError(f"GitHub did not confirm release state for {tag}")
-        raise SkillError(f"{tag} belongs to draft #{record['id']}. Reconcile the draft before deleting the tag.")
 
 
 def remote_delete_args(remote: str, refs: dict[str, TagRef]) -> list[str]:
@@ -367,7 +339,7 @@ def manage_tags(operation: str) -> int:
         if not (args.local or args.remote):
             raise SkillError("Select --local, --remote, or both")
         remote = remote_name(args.remote_name)
-        repository = repository_from_origin(remote)
+        require_same_remote(remote)
         commit, entries = deletion_selection(inventory(remote), args.rev, args.version, args.tag)
         local_refs = {entry.tag: entry.local for entry in entries if args.local and entry.local}
         remote_refs = {entry.tag: entry.remote for entry in entries if args.remote and entry.remote}
@@ -379,15 +351,7 @@ def manage_tags(operation: str) -> int:
                                                     for tag, ref in local_refs.items()), flush=True)
         if remote_refs:
             print("Remote transaction: " + shlex.join(["git", *remote_delete_args(remote, remote_refs)]), flush=True)
-        token = os.environ.get("GH_TOKEN", "")
-        if token:
-            verify_release_metadata(GitHub(repository, token), repository,
-                                    local_refs.keys() | remote_refs.keys())
-            print("No associated releases or drafts found by the authorized GitHub check.", flush=True)
-        elif args.apply:
-            raise SkillError("Provide authorized GH_TOKEN access to verify GitHub releases and drafts before deletion")
-        else:
-            print("Release and draft state unverified. --apply requires authorized GH_TOKEN access.")
+        print("Before deleting public tags, verify associated published releases and drafts.", flush=True)
         if args.apply:
             verify_remote = {entry.tag for entry in entries} if args.remote else set()
             apply_delete(remote, local_refs, remote_refs, verify_remote=verify_remote)
@@ -415,13 +379,11 @@ def main() -> int:
     try:
         require_clean()
         origin = read_origin()
-        remote = GitHub(origin.repository, os.environ.get("GH_TOKEN", ""), public=True)
-        plan = plan_tags(args.rev, args.mode, args.skill, args.all_skills, origin, remote)
-        local = local_tags()
+        plan = plan_tags(args.rev, args.mode, args.skill, args.all_skills, origin)
+        local = local_inventory()
         check_conflicts(plan, local, origin)
-        if args.apply:
-            write_tags(plan, local, origin)
-        print(describe(plan, origin, local, args.mode, args.all_skills, args.apply))
+        prepared = write_tags(plan, local, origin) if args.apply else local
+        print(describe(plan, origin, prepared, args.mode, args.all_skills, prepared.keys() - local.keys()))
     except (SkillError, OSError, KeyError, TypeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
