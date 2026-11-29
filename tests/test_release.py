@@ -53,9 +53,9 @@ class FakeGitHub:
         return copy.deepcopy(list(self.files[release_id].values()))
 
     def release(self, release_id: int) -> dict:
-        return next(record for record in self.releases() if record["id"] == release_id)
+        return copy.deepcopy(next(record for record in self.records.values() if record["id"] == release_id))
 
-    def create_draft(self, tag: str, commit: str, title: str, notes: Path) -> None:
+    def create_draft(self, tag: str, commit: str, title: str, notes: Path) -> dict:
         if tag in self.records or self.tags.get(tag) != commit:
             raise AssertionError("Draft creation needs an unused release and the approved tag")
         release_id = len(self.records) + 1
@@ -63,23 +63,26 @@ class FakeGitHub:
         self.records[tag] = {"tag_name": tag, "id": release_id, "draft": True, "prerelease": False,
                              "body": notes.read_text(encoding="utf-8"), "published_at": None}
         self.events.append(("draft", tag))
+        return copy.deepcopy(self.records[tag])
 
-    def upload(self, tag: str, paths: list[Path]) -> None:
-        record = self.records[tag]
+    def upload(self, release_id: int, path: Path) -> None:
+        record = self.release(release_id)
+        tag = record["tag_name"]
         if not record["draft"]:
             raise AssertionError("Cannot upload to a published release")
-        assets = self.files[record["id"]]
-        for path in paths:
-            if path.name in assets:
-                raise AssertionError("Cannot replace an uploaded asset")
-            size, digest = release.file_digest(path)
-            assets[path.name] = {"name": path.name, "size": size, "digest": digest, "state": "uploaded"}
-            self.events.append(("upload", tag, path.name))
-            if self.fail_upload:
-                self.fail_upload = False
-                raise skills.SkillError("fixture upload interrupted")
+        assets = self.files[release_id]
+        if path.name in assets:
+            raise AssertionError("Cannot replace an uploaded asset")
+        size, digest = release.file_digest(path)
+        assets[path.name] = {"name": path.name, "size": size, "digest": digest, "state": "uploaded"}
+        self.events.append(("upload", tag, path.name))
+        if self.fail_upload:
+            self.fail_upload = False
+            raise skills.SkillError("fixture upload interrupted")
 
-    def publish(self, release_id: int, *, latest: bool) -> dict:
+    def publish(self, release_id: int, *, latest: bool, branch: str) -> dict:
+        if branch != "main":
+            raise AssertionError("Expected protected default branch")
         record = next(item for item in self.records.values() if item["id"] == release_id)
         tag = record["tag_name"]
         if self.fail_publish == tag:
@@ -159,8 +162,10 @@ class ReleaseTests(unittest.TestCase):
         directory = bundle / target.directory
         self.remote.tags[target.tag] = commit
         self.remote.create_draft(target.tag, commit, target.title, directory / release.NOTES)
-        self.remote.upload(target.tag, list((directory / release.ASSETS).iterdir()))
-        self.remote.publish(self.remote.records[target.tag]["id"], latest=target.skill is None)
+        release_id = self.remote.records[target.tag]["id"]
+        for path in (directory / release.ASSETS).iterdir():
+            self.remote.upload(release_id, path)
+        self.remote.publish(release_id, latest=target.skill is None, branch="main")
         self.remote.events.clear()
 
     def test_initial_toolkit_prepare_needs_no_tags_or_publication_permissions(self) -> None:
@@ -363,6 +368,61 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual([("publish", "alpha/v0.1.0", False), ("publish", "beta/v0.1.0", False),
                           ("publish", "v0.1.0", True)], [event for event in self.remote.events if event[0] == "publish"])
 
+    def test_create_uses_id_even_if_drafts_are_missing_from_listing(self) -> None:
+        plan, env = self.authorized("v0.1.0")
+        release.prepare(plan, self.remote, self.bundle)
+        with patch.object(self.remote, "releases", return_value=[]) as listings:
+            release.publish(plan, self.remote, self.bundle, env)
+        listings.assert_called_once()
+        self.assertEqual([("draft", "v0.1.0")], [event for event in self.remote.events if event[0] == "draft"])
+        self.assertFalse(self.remote.records["v0.1.0"]["draft"])
+
+    def test_lost_creation_response_is_reconciled_without_repeating_post(self) -> None:
+        plan, env = self.authorized("v0.1.0")
+        release.prepare(plan, self.remote, self.bundle)
+        original = self.remote.create_draft
+
+        def lost_response(*args):
+            original(*args)
+            raise github_release.GitHubError("Fixture lost response", transient=True)
+
+        with patch.object(self.remote, "create_draft", side_effect=lost_response) as create:
+            with patch.object(self.remote, "releases", side_effect=[[], [], self.remote.records.values()]):
+                with patch.object(release.time, "sleep") as sleep:
+                    release.publish(plan, self.remote, self.bundle, env)
+        create.assert_called_once()
+        self.assertFalse(self.remote.records["v0.1.0"]["draft"])
+        sleep.assert_called_once()
+
+    def test_unknown_creation_outcome_stops_after_bounded_read_checks(self) -> None:
+        plan, env = self.authorized("v0.1.0")
+        release.prepare(plan, self.remote, self.bundle)
+        with patch.object(self.remote, "create_draft", side_effect=github_release.GitHubError(
+                "Fixture temporary outage", transient=True)) as create:
+            with patch.object(release.time, "sleep") as sleep:
+                with self.assertRaisesRegex(skills.SkillError, "outcome is unknown"):
+                    release.publish(plan, self.remote, self.bundle, env)
+        create.assert_called_once()
+        self.assertEqual(3, sleep.call_count)
+        self.assertEqual([], self.remote.events)
+
+    def test_recovery_id_preserves_existing_draft_and_assets_for_historical_source(self) -> None:
+        plan, env = self.authorized("v0.1.0")
+        release.prepare(plan, self.remote, self.bundle)
+        directory = self.bundle / "toolkit"
+        draft = self.remote.create_draft("v0.1.0", self.commit, "Toolkit", directory / release.NOTES)
+        self.remote.upload(draft["id"], directory / release.ASSETS / "manifest.json")
+        (self.root / "workflow.txt").write_text("Updated tooling\n", encoding="utf-8")
+        self.remote.tip = self.record_commit("fix(ci): use updated workflow tooling")
+        env.update(GITHUB_SHA=self.remote.tip, RELEASE_REVISION=self.commit, RELEASE_RECOVER_DRAFTS="v0.1.0=1")
+        recovery = release.plan_from_env(env)
+        self.assertEqual(plan, recovery)
+        with patch.object(self.remote, "releases", return_value=[]):
+            release.publish(recovery, self.remote, self.bundle, env)
+        self.assertFalse(self.remote.records["v0.1.0"]["draft"])
+        self.assertEqual(3, sum(event[0] == "upload" for event in self.remote.events))
+        self.assertEqual(1, sum(event[0] == "draft" for event in self.remote.events))
+
     def test_unrelated_draft_and_tampered_transfer_are_preserved(self) -> None:
         plan, env = self.authorized("v0.1.0")
         release.prepare(plan, self.remote, self.bundle)
@@ -391,13 +451,16 @@ class GitHubProtocolTests(unittest.TestCase):
             with self.assertRaisesRegex(skills.SkillError, "duplicated"):
                 self.remote.releases()
 
-    def test_release_cli_uses_current_repository_slug(self) -> None:
+    def test_upload_uses_current_repository_and_release_id(self) -> None:
         remote = github_release.GitHub("ih0r-d/skills", "mock-token")
-        with patch.object(github_release.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
-            remote.upload("v0.1.0", [Path("artifact.zip")])
-        self.assertEqual([
-            "gh", "release", "upload", "v0.1.0", "artifact.zip", "--repo", "github.com/ih0r-d/skills",
-        ], run.call_args.args[0])
+        with patch.object(Path, "read_bytes", return_value=b"zip"):
+            with patch.object(remote.opener, "open", return_value=BytesIO(b"{}")) as opener:
+                remote.upload(42, Path("artifact.zip"))
+        request = opener.call_args.args[0]
+        self.assertEqual("https://uploads.github.com/repos/ih0r-d/skills/releases/42/assets?name=artifact.zip",
+                         request.full_url)
+        self.assertEqual("POST", request.get_method())
+        self.assertEqual(b"zip", request.data)
 
     def test_repository_redirect_fails_with_current_name_guidance(self) -> None:
         url = "https://api.github.com/repos/example/project/releases?per_page=100&page=1"
@@ -418,13 +481,42 @@ class GitHubProtocolTests(unittest.TestCase):
             with self.assertRaisesRegex(skills.SkillError, "exact tag"):
                 self.remote.tag_commit("beta/v0.1.0")
 
-    def test_create_requires_existing_tag_and_upload_has_no_overwrite_flag(self) -> None:
-        with patch.object(self.remote, "gh") as gh:
-            self.remote.create_draft("v0.1.0", "a" * 40, "Toolkit", Path("notes.md"))
-            self.assertIn("--verify-tag", gh.call_args.args)
-            self.assertIn("--draft", gh.call_args.args)
-            self.remote.upload("v0.1.0", [Path("artifact.zip")])
-            self.assertEqual(("upload", "v0.1.0", "artifact.zip"), gh.call_args.args)
+    def test_create_requires_exact_existing_tag_and_captures_rest_response(self) -> None:
+        with patch.object(self.remote, "tag_commit", return_value=None):
+            with patch.object(self.remote, "request") as request:
+                with self.assertRaisesRegex(skills.SkillError, "existing tag"):
+                    self.remote.create_draft("v0.1.0", "a" * 40, "Toolkit", Path("notes.md"))
+                request.assert_not_called()
+        with patch.object(self.remote, "tag_commit", return_value="a" * 40):
+            with patch.object(Path, "read_text", return_value="fixture body"):
+                with patch.object(self.remote, "request", return_value={"id": 42}) as request:
+                    record = self.remote.create_draft("v0.1.0", "a" * 40, "Toolkit", Path("notes.md"))
+        self.assertEqual(42, record["id"])
+        self.assertEqual(("/releases",), request.call_args.args)
+        self.assertEqual("POST", request.call_args.kwargs["method"])
+        self.assertEqual({"tag_name": "v0.1.0", "name": "Toolkit", "body": "fixture body",
+                          "draft": True, "prerelease": False, "make_latest": "false"},
+                         request.call_args.kwargs["fields"])
+
+    def test_reads_retry_transient_errors_and_writes_are_sent_once(self) -> None:
+        def outage():
+            return HTTPError("https://api.github.com/", 503, "Fixture outage", {}, None)
+
+        with patch.object(github_release.time, "sleep") as sleep:
+            with patch.object(self.remote.opener, "open", side_effect=[outage(), BytesIO(b"[]")]) as opener:
+                self.assertEqual([], self.remote.releases())
+            self.assertEqual(2, opener.call_count)
+            sleep.assert_called_once()
+        with patch.object(self.remote.opener, "open", side_effect=outage()) as opener:
+            with self.assertRaisesRegex(github_release.GitHubError, "PATCH /releases/42"):
+                self.remote.publish(42, latest=False, branch="main")
+            opener.assert_called_once()
+
+    def test_direct_read_waits_for_release_id_visibility(self) -> None:
+        with patch.object(github_release.time, "sleep"):
+            with patch.object(self.remote, "request", side_effect=[None, None, {"id": 42}]) as request:
+                self.assertEqual({"id": 42}, self.remote.release(42))
+        self.assertEqual([("/releases/42",)] * 3, [call.args for call in request.call_args_list])
 
     def test_approval_environment_must_have_required_reviewers(self) -> None:
         environment = {"name": "release-publication", "protection_rules": []}

@@ -12,6 +12,7 @@ The manual **Prepare or publish a release** workflow resolves one committed sour
 | `all_skills` | Explicitly select all standalone skills in the committed catalog. Leave `skills` blank when using it. |
 | `publish` | Requests publication. Defaults to `false`. |
 | `approved_tags` | Exact comma-separated set of existing release tags. Required only with `publish: true`. |
+| `recover_drafts` | Optional comma-separated `tag=ID` pairs for existing releases verified by a maintainer. Each tag must be approved for publication. |
 | `attest` | Opt in to build attestations for ZIPs with `publish: true`. Requires the source to be the dispatch commit and defaults to `false`. |
 
 Start with `publish: false`. For a first-release preview, choose `combined` and `all_skills` to prepare one toolkit release and every standalone release. Download the `verified-release-bundle-*` Actions artifact and review `notes.md` and `assets/` under `toolkit/` and each `skill-<id>/`. An Actions artifact is a preparation result. [GitHub Actions artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
@@ -43,8 +44,10 @@ The release workflow gets the current repository name from GitHub Actions and us
 
 ## Retry and recovery
 
-Publication is serialized. It rechecks history and tags, stages all required releases as drafts with `gh release create --verify-tag`, and verifies GitHub's uploaded asset digests before making any draft public. A combined run publishes the individual releases before the toolkit. Publication across multiple GitHub Releases is a sequence of separate operations. [GitHub release creation options](https://cli.github.com/manual/gh_release_create) · [Managing draft releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+Publication is serialized. It rechecks history and the existing approved tags, then uses release IDs returned by the GitHub REST API to upload and verify assets before making any draft public. Ambiguous writes are reconciled with bounded reads. A combined run publishes the independent skill releases before the toolkit. Publication across multiple GitHub Releases is a sequence of separate operations. [GitHub release API](https://docs.github.com/en/rest/releases/releases) · [GitHub release assets API](https://docs.github.com/en/rest/releases/assets)
 
-After a failure, inspect the Releases page and retry the same source, mode, and tags. A matching draft resumes only its missing asset uploads. A matching published release is verified and left in place. If a draft has a conflicting asset or failed upload placeholder, a maintainer must review that draft before retrying. A different set of files, retagged commit, or unrelated draft is a conflict. The workflow preserves those records and assets.
+After a failure, inspect Releases with maintainer access. Record confirmed draft IDs from the API or workflow log and supply `recover_drafts` if needed, for example `analyze-incident/v0.1.0=12345`. A matching draft resumes its missing asset uploads. A matching published release is verified and left in place. A draft with conflicting assets, a failed upload placeholder, or a mismatched provenance marker requires maintainer review. A new dispatch should use the updated `main` workflow with the same source revision, mode, and approved tags. Keep `attest: false` when the source and workflow commits differ.
+
+For recovery of the initial combined release, select revision `81b7c5b72d93f9fc8c0b1875266228eaafb98aa1`, mode `combined`, and `all_skills: true`. Leave `skills` empty. To publish, request `publish: true` with the original 25 approved tags and approve the publication environment when prompted. Keep the original tags at the verified source.
 
 For local dry-run coverage, run `python3 -B -m unittest discover -s tests -p 'test_release.py' -v`. These tests use disposable Git repositories and mocked GitHub operations. The planned marketplace tooling can consume each release's manifest and ZIP directly. [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace)

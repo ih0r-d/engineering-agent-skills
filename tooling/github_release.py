@@ -3,18 +3,26 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 import re
-import subprocess
+import time
 from typing import Any
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from skills import SkillError
 
 SHA = re.compile(r"[0-9a-f]{40}")
+RETRY_DELAYS = (0.5, 1, 2)
+TRANSIENT = {408, 429, 500, 502, 503, 504}
+
+
+class GitHubError(SkillError):
+    def __init__(self, message: str, *, status: int | None = None, transient: bool = False) -> None:
+        super().__init__(message)
+        self.status = status
+        self.transient = transient
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -23,24 +31,36 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class GitHub:
-    def __init__(self, repository: str, token: str) -> None:
-        if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository) or not token:
+    def __init__(self, repository: str, token: str = "", *, public: bool = False) -> None:
+        if not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository) or not (token or public):
             raise SkillError("A GitHub repository and the workflow token are required")
         self.repository = repository
         self.token = token
         self.opener = build_opener(NoRedirect)
 
-    def request(self, path: str, *, fields: dict[str, Any] | None = None,
-                missing_ok: bool = False) -> Any:
+    def request(self, path: str, *, method: str = "GET", fields: dict[str, Any] | None = None,
+                missing_ok: bool = False, raw: bytes | None = None) -> Any:
+        if method != "GET" and not self.token:
+            raise SkillError("A GitHub token is required for release changes")
         data = json.dumps(fields).encode() if fields is not None else None
-        request = Request(f"https://api.github.com/repos/{self.repository}{path}", data=data,
-                          method="PATCH" if data is not None else "GET", headers={
-                              "Accept": "application/vnd.github+json",
-                              "Authorization": f"Bearer {self.token}",
-                              "Content-Type": "application/json",
-                              "X-GitHub-Api-Version": "2026-03-10",
-                              "User-Agent": "engineering-agent-skills-release",
-                          })
+        host = "api.github.com" if raw is None else "uploads.github.com"
+        headers = {"Accept": "application/vnd.github+json",
+                   "Content-Type": "application/json" if raw is None else "application/octet-stream",
+                   "X-GitHub-Api-Version": "2026-03-10", "User-Agent": "engineering-agent-skills-release"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        request = Request(f"https://{host}/repos/{self.repository}{path}", data=data if raw is None else raw,
+                          method=method, headers=headers)
+        for delay in (*RETRY_DELAYS, None) if method == "GET" else (None,):
+            try:
+                return self._send(request, path, missing_ok)
+            except GitHubError as error:
+                if not error.transient or delay is None:
+                    raise
+                time.sleep(delay)
+
+    def _send(self, request: Request, path: str, missing_ok: bool) -> Any:
+        operation = f"{request.get_method()} {path}"
         try:
             with self.opener.open(request, timeout=30) as response:
                 return json.load(response)
@@ -51,9 +71,14 @@ class GitHub:
                 raise SkillError(
                     f"GitHub API redirected {self.repository}. Use the repository's current owner/name."
                 ) from error
-            raise SkillError(f"GitHub API returned HTTP {error.code} for {path}") from error
-        except (URLError, TimeoutError, ValueError) as error:
-            raise SkillError(f"Could not read GitHub API response for {path}") from error
+            # Defer to GitHub's retry window or quota reset on rate limits.
+            retry = (error.code in TRANSIENT and not (error.headers or {}).get("Retry-After")
+                     and (error.headers or {}).get("X-RateLimit-Remaining") != "0"
+                     and error.code != 429)
+            raise GitHubError(f"GitHub API returned HTTP {error.code} for {operation}",
+                              status=error.code, transient=retry) from error
+        except (OSError, ValueError) as error:
+            raise GitHubError(f"Could not read GitHub API response for {operation}", transient=True) from error
 
     def pages(self, path: str) -> list[dict]:
         records = []
@@ -78,7 +103,15 @@ class GitHub:
         return self.pages(f"/releases/{release_id}/assets")
 
     def release(self, release_id: int) -> dict:
-        return self.request(f"/releases/{release_id}")
+        for delay in (*RETRY_DELAYS, None):
+            record = self.request(f"/releases/{release_id}", missing_ok=True)
+            if record is not None:
+                if not isinstance(record, dict) or record.get("id") != release_id:
+                    raise SkillError(f"GitHub returned a different record for release ID {release_id}")
+                return record
+            if delay is not None:
+                time.sleep(delay)
+        raise SkillError(f"GitHub release ID {release_id} is not visible. Inspect the release before retrying.")
 
     def default_branch(self) -> tuple[str, str, bool]:
         name = self.request("")["default_branch"]
@@ -114,21 +147,22 @@ class GitHub:
             seen.add(oid)
             obj = self.request(f"/git/tags/{oid}")["object"]
 
-    def gh(self, *args: str) -> None:
-        env = {**os.environ, "GH_TOKEN": self.token, "GH_HOST": "github.com", "GH_PROMPT_DISABLED": "1",
-               "GH_NO_UPDATE_NOTIFIER": "1", "GH_NO_EXTENSION_UPDATE_NOTIFIER": "1"}
-        env.pop("GH_DEBUG", None)
-        result = subprocess.run(["gh", "release", *args, "--repo", f"github.com/{self.repository}"],
-                                env=env, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
-        if result.returncode:
-            raise SkillError(f"GitHub CLI release {args[0]} failed. Inspect any draft before retrying.")
+    def create_draft(self, tag: str, commit: str, title: str, notes: Path) -> dict:
+        if self.tag_commit(tag) != commit:
+            raise SkillError(f"An existing tag {tag} at the verified commit is required")
+        # GitHub uses the existing tag. Leaving target_commitish at the default also
+        # avoids the workflow-file scope check on historical source commits.
+        return self.request("/releases", method="POST", fields={
+            "tag_name": tag, "name": title, "body": notes.read_text(encoding="utf-8"),
+            "draft": True, "prerelease": False, "make_latest": "false",
+        })
 
-    def create_draft(self, tag: str, commit: str, title: str, notes: Path) -> None:
-        self.gh("create", tag, "--verify-tag", "--target", commit, "--draft", "--latest=false",
-                "--title", title, "--notes-file", str(notes))
+    def upload(self, release_id: int, path: Path) -> None:
+        self.request(f"/releases/{release_id}/assets?name={quote(path.name, safe='')}",
+                     method="POST", raw=path.read_bytes())
 
-    def upload(self, tag: str, paths: list[Path]) -> None:
-        self.gh("upload", tag, *(str(path) for path in paths))
-
-    def publish(self, release_id: int, *, latest: bool) -> dict:
-        return self.request(f"/releases/{release_id}", fields={"draft": False, "make_latest": "true" if latest else "false"})
+    def publish(self, release_id: int, *, latest: bool, branch: str) -> dict:
+        return self.request(f"/releases/{release_id}", method="PATCH", fields={
+            "draft": False, "make_latest": "true" if latest else "false",
+            "target_commitish": branch,
+        })
