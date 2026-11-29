@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import os
 from pathlib import Path
@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 
+import changelog
 import package_skills as packaging
 import versioning
 from github_release import GitHub, GitHubError, RETRY_DELAYS, SHA
@@ -69,6 +70,7 @@ class History:
     releases: dict[str, dict]
     toolkit: Published | None
     skills: dict[str, Published]
+    published: dict[str, Published] = field(default_factory=dict)
 
 
 def flag(env: dict[str, str], name: str) -> bool:
@@ -201,6 +203,7 @@ def released_history(remote: GitHub) -> History:
             if target.skill not in included or included[target.skill].version != target.version:
                 raise SkillError(f"Skill version in {tag} disagrees with its committed catalog")
             included = {target.skill: included[target.skill]}
+        history.published[tag] = published
         for name, package in included.items():
             previous = seen_versions.setdefault((name, package.version), package)
             if previous.files != package.files:
@@ -236,10 +239,21 @@ def file_digest(path: Path) -> tuple[int, str]:
     return len(data), "sha256:" + hashlib.sha256(data).hexdigest()
 
 
+def published_before(target: Target, commit: str, history: History) -> Published | None:
+    ancestors = set(versioning.git("rev-list", commit).decode().splitlines())
+    candidates = []
+    for tag, published in history.published.items():
+        earlier = target_from_tag(tag)
+        if (earlier.skill == target.skill and published.commit in ancestors
+                and version_parts(earlier.version) < version_parts(target.version)):
+            candidates.append((version_parts(earlier.version), published))
+    return max(candidates, key=lambda entry: entry[0])[1] if candidates else None
+
+
 def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> str:
     lines = [f"<!-- engineering-agent-skills-release {plan.commit} {file_digest(sums)[1]} -->", "",
              f"# {target.title}", "", f"Source commit `{plan.commit}`.", ""]
-    baseline = history.skills.get(target.skill) if target.skill else history.toolkit
+    baseline = published_before(target, plan.commit, history)
     if target.skill is None:
         lines.extend(["Toolkit release. Included skill versions:", ""])
         old = baseline.snapshot.packages if baseline else {}
@@ -249,22 +263,17 @@ def release_notes(plan: Plan, target: Target, history: History, sums: Path) -> s
             lines.append(f"- `{name}` `{package.version}`{changed}")
         for name in sorted(old.keys() - plan.snapshot.packages.keys()):
             lines.append(f"- Removed `{name}`")
-        paths = ("catalog.json", "skills")
     else:
         lines.append("Independent skill release.")
-        paths = tuple(dict.fromkeys([plan.snapshot.packages[target.skill].path,
-                                    *([baseline.snapshot.packages[target.skill].path] if baseline else [])]))
 
     lines.extend(["", "## Changes", ""])
     if baseline is None:
-        lines.append("Initial release for this target.")
+        lines.extend(["Initial release for this target.", ""])
     else:
         lines.extend([f"Since `{baseline.commit}`:", ""])
-        log = versioning.git("log", "--max-count=12", "--format=%h %s", f"{baseline.commit}..{plan.commit}",
-                             "--", *paths).decode("utf-8", errors="replace").splitlines()
-        lines.extend(f"- `{line.replace('`', chr(39)).replace('@', '(at)')}`" for line in log)
-        if not log:
-            lines.append("No changes in the relevant Git paths.")
+    changes = changelog.render_changes(plan.commit, baseline.commit if baseline else None, skill=target.skill,
+                                       path=plan.snapshot.packages[target.skill].path if target.skill else "")
+    lines.append(changes or "No Conventional Commits in the relevant history.")
     lines.extend(["", "## Verify the artifacts", "",
                   "Download the ZIP, `manifest.json`, and `SHA256SUMS` into one directory. Run "
                   "`sha256sum --check SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS).",
