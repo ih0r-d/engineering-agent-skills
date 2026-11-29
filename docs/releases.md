@@ -1,0 +1,48 @@
+# Release workflow
+
+The manual **Prepare or publish a release** workflow resolves one committed source, runs the existing Linux and macOS validation gates, and builds a verified GitHub Actions artifact. Publication and GitHub attestations require separate opt-ins. The ordinary push and pull request workflow continues to validate the repository. [Release workflow](../.github/workflows/release.yml) · [Validation workflow](../.github/workflows/validate.yml)
+
+## Dispatch inputs
+
+| Input | Meaning |
+| --- | --- |
+| `mode` | `toolkit` prepares the complete toolkit snapshot. `skills` prepares standalone releases. `combined` prepares both. The default is `toolkit`. |
+| `revision` | Full lowercase Git commit SHA. Blank selects the dispatch commit. |
+| `skills` | Comma-separated skill IDs for `skills` or `combined`. |
+| `all_skills` | Explicitly select all standalone skills in the committed catalog. Leave `skills` blank when using it. |
+| `publish` | Requests publication. Defaults to `false`. |
+| `approved_tags` | Exact comma-separated set of existing release tags. Required only with `publish: true`. |
+| `attest` | Opt in to build attestations for ZIPs with `publish: true`. Requires the source to be the dispatch commit and defaults to `false`. |
+
+Start with `publish: false`. For a first-release preview, choose `combined` and `all_skills` to prepare one toolkit release and every standalone release. Download the `verified-release-bundle-*` Actions artifact and review `notes.md` and `assets/` under `toolkit/` and each `skill-<id>/`. An Actions artifact is a preparation result. [GitHub Actions artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
+
+## Release identities and baselines
+
+A toolkit release uses `v<toolkit-version>`, such as `v0.1.0`. An independent skill uses `<skill-id>/v<skill-version>`, such as `review-code/v0.1.0`. A combined run prepares one release per selected skill plus one toolkit release. All versions come from the committed catalog. Only the toolkit release updates GitHub's **Latest** designation. [Versioning policy](versioning.md) · [GitHub Releases API](https://docs.github.com/en/rest/releases/releases#update-a-release)
+
+The planner reads the paginated GitHub Releases listing and resolves managed release tags, including annotated tags, to commits. The published toolkit and each skill use their highest applicable published semantic version. A skill's history includes versions from every published toolkit snapshot and its own independent releases. Drafts and bare tags do not advance baselines. An existing draft or bare tag can still block a proposed release if it conflicts. An empty managed release history permits the initial release.
+
+The workflow requires complete records for managed releases, including the GitHub asset digests and a release-note marker that binds the source commit and the `SHA256SUMS` digest. Managed releases with missing or inconsistent history stop the workflow for maintainer review. Unrelated release names are ignored. A versioned release is checked for content reuse and regression using the same rules as `tooling/versioning.py`. Release notes include the version, the toolkit's included skill versions where applicable, relevant commits since the selected baseline, and verification commands. [GitHub release listing](https://docs.github.com/en/rest/releases/releases#list-releases) · [Git tag references](https://docs.github.com/en/rest/git/refs#get-a-reference)
+
+## Approval and repository settings
+
+1. Confirm public distribution is approved, including the current licensing decision. Create the `release-publication` environment with required reviewers and restrict deployments to the protected default branch. Configure the environment for independent review and disable bypass where available. The workflow checks that reviewers are configured before attesting or publishing.
+2. Protect the default branch and set tag rules for `v*` and `<skill>/v*` release tags. Permit only approved maintainers to create the release tags. Block tag changes and deletions, and keep the Actions token outside the tag rules' bypass list.
+3. Enable GitHub immutable releases before publication to lock published assets and tags and receive GitHub's native release attestation. Enable artifact attestations for the repository if using the optional build provenance step.
+4. Once those controls are in place, set the repository Actions variable `RELEASE_PUBLICATION_ENABLED` to the literal `true`. While it is unset or false, publication and attestation jobs are disabled.
+
+Dispatch from the protected default branch with `publish: true` and the exact approved tags. The workflow confirms both the source and dispatch commits are reachable from the current protected default branch. Review the prepared artifact and approve the environment gate. Release tags must already exist and point to the selected source. [Deployment environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) · [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) · [License status](../README.md#license)
+
+## Artifact verification and provenance
+
+Each target transfers its unchanged ZIP, `manifest.json`, and `SHA256SUMS` through the same workflow run. The attestation and publication jobs download by artifact ID and verify the bundle again against the selected Git commit. Independent releases get their own manifest and checksums. Use `task package:verify -- --rev SHA --output DIR` to reproduce that check on a downloaded release. [Packaging guide](packaging.md)
+
+Preparation uses read-only contents permission. The gated publication job has `contents: write` and `actions: read` to verify environment settings. Optional native GitHub build provenance uses a separate gated job with `attestations: write` and `id-token: write` for the verified ZIPs. When enabled, that job must succeed before publication. `gh attestation verify FILE --repo OWNER/REPO` verifies build provenance. GitHub immutable release attestations bind the release tag, commit, and release assets. SHA-256 checks integrity against trusted digests. Publisher authenticity relies on trusted provenance or independently verified source. [GitHub build attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) · [Immutable release attestations](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+
+## Retry and recovery
+
+Publication is serialized. It rechecks history and tags, stages all required releases as drafts with `gh release create --verify-tag`, and verifies GitHub's uploaded asset digests before making any draft public. A combined run publishes the individual releases before the toolkit. Publication across multiple GitHub Releases is a sequence of separate operations. [GitHub release creation options](https://cli.github.com/manual/gh_release_create) · [Managing draft releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)
+
+After a failure, inspect the Releases page and retry the same source, mode, and tags. A matching draft resumes only its missing asset uploads. A matching published release is verified and left in place. If a draft has a conflicting asset or failed upload placeholder, a maintainer must review that draft before retrying. A different set of files, retagged commit, or unrelated draft is a conflict. The workflow preserves those records and assets.
+
+For local dry-run coverage, run `python3 -B -m unittest discover -s tests -p 'test_release.py' -v`. These tests use disposable Git repositories and mocked GitHub operations. Future marketplace tooling can consume each release's manifest and ZIP without depending on workflow internals.

@@ -56,4 +56,4 @@ Artifact generation selects and archives committed files. Verification establish
 
 Use `task version:check -- --rev REV` to inspect the same committed candidate. When published baselines exist, pass `--toolkit-base REV` for a toolkit release and repeat `--skill-base ID=REV` for independently released skills. Combine those options for a combined release. Packaging can start from the first versioned commit, before any tags exist. Unversioned historical catalogs remain readable by `version:diff`. [Versioning policy](versioning.md)
 
-This repository produces source-derived artifacts. A future release pipeline can verify the chosen commit and batch before publication. The planned `engineering-agent-marketplace` repository will handle native installation and distribution. [Repository architecture](architecture.md)
+The manual release workflow verifies the chosen commit and each release batch before any approved publication. The planned `engineering-agent-marketplace` repository will handle native installation and distribution. [Release workflow](releases.md) · [Repository architecture](architecture.md)

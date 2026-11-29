@@ -11,7 +11,7 @@
 | `evals/` | Routing cases, fixtures, and manual behavior verification |
 | `docs/` and `templates/` | Maintainer guidance and opt-in authoring examples |
 | `Taskfile.yml` | Local commands for validation, versioning, and packaging |
-| `.github/workflows/` | Hosted pull-request and push checks on Linux and macOS |
+| `.github/workflows/` | Hosted validation on Linux and macOS and manually dispatched release preparation |
 
 ## Tooling ownership
 
@@ -20,6 +20,7 @@
 | `tooling/skills.py` | Standard-library installer and offline catalog, layout, and resource validation |
 | `tooling/versioning.py` | Explicit version increments and offline Git comparisons for aggregate and independent releases |
 | `tooling/package_skills.py` | Deterministic ZIP batches and verification against committed Git content |
+| `tooling/release.py` and `tooling/github_release.py` | Release planning, verified artifact transfer, and gated GitHub publication |
 | `tooling/validate_yaml.py` and `tooling/spec/` | Repository YAML and skill frontmatter checks using the pinned upstream validator and dependency lock |
 | `tooling/generate_readme.py` | Generate or check the README catalog and inventory from repository metadata |
 | `tooling/evaluation_cases.py` and `tooling/eval_pilot.py` | Load and validate offline evaluation cases, plan manual comparisons, and grade pilot fixtures |
@@ -29,7 +30,7 @@ Tools resolve repository inputs from the checkout containing the entrypoint. The
 
 Keep consumer instructions, project policy, and verification commands with the consuming project. The installer manages skill directories. The project instruction templates are opt-in examples. [Context engineering architecture](context-architecture.md)
 
-Task is the local developer interface. GitHub Actions provisions the pinned tools and calls the shared scripts and offline tests directly. The packaging tests run in hosted validation through the existing test suite. Producing a distributable batch is an explicit local command in this phase. [Contribution checks](../CONTRIBUTING.md#verify-changes) · [Packaging commands](packaging.md)
+Task is the local developer interface. GitHub Actions provisions the pinned tools and calls the shared scripts and offline tests directly. The manually dispatched release workflow reuses the validation workflow for its selected commit and the same offline packager for artifact preparation. [Contribution checks](../CONTRIBUTING.md#verify-changes) · [Release workflow](releases.md)
 
 ## Extension points for releases
 
@@ -38,4 +39,4 @@ This repository is the canonical source for skill packages, validation, versioni
 - Use the source revision and `catalog.json` to identify a toolkit release and the exact skill versions it includes. Individual versions belong to stable skill IDs, so category moves can preserve package identity.
 - Detect changes by comparing catalog membership and the complete skill package trees between revisions. Include additions, removals, moves, nested resources, and executable bit changes.
 - Build ZIPs from self-contained skill directories at a selected Git revision. The batch manifest records source, versions, artifact names, and content digests. Verify the batch and exercise installation from staged artifacts before publication. [Artifact verification](packaging.md)
-- Keep release orchestration in CI and reuse the local quality gates. Resolve redistribution licensing before publishing packages. [Current licensing status](../README.md#license)
+- Keep publication gated behind manual authorization and environment approval. Resolve redistribution licensing before enabling the repository publication gate. [Current licensing status](../README.md#license) · [Release approval](releases.md#approval-and-repository-settings)
