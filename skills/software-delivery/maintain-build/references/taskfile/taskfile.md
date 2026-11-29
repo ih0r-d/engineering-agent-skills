@@ -24,3 +24,5 @@ Confirm the Task version and schema; task options and template behavior are vers
 Sources: [Task guide](https://taskfile.dev/docs/guide/),
 [Taskfile schema](https://taskfile.dev/docs/reference/schema),
 [Task CLI](https://taskfile.dev/docs/reference/cli)
+
+[Task documentation](https://taskfile.dev/docs/)

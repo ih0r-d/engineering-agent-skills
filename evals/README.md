@@ -68,3 +68,16 @@ executor supplied by the caller. Run candidate code only in a disposable test en
 network or credentials. The automated checks use known fixture and test sources.
 
 Keep private observations outside the repository.
+
+## Specification and workspace cases
+
+The active-minutes fixture gives specification, planning, implementation, testing, and review
+separate entrypoints to the same approved criterion, AM-1. Its read-only review candidate misses
+threshold equality while retaining the default behavior. The Dockerfile fixture exposes a build
+context mismatch without requiring a daemon or image pull.
+
+Workspace routing cases cover the optional default path, reuse of a project-specific path,
+selected-ticket implementation, blocked prerequisites, and evidence for a failed check. The small
+implementation case expects no task artifacts. Local ticket cases prohibit remote tracker operations
+without separate authorization. These are offline routing expectations, not observed agent actions.
+[Workspace convention](../docs/context-architecture.md#optional-local-engineering-workspace)

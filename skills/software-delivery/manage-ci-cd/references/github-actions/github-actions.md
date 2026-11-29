@@ -28,3 +28,5 @@ Sources:
 [Workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax),
 [Security hardening](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions),
 [Reusable workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows)
+
+[GitHub Actions workflow syntax](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions)

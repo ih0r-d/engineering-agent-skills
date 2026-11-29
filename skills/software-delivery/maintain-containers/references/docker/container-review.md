@@ -27,3 +27,5 @@
 References. [Build context](https://docs.docker.com/build/building/context/),
 [Build secrets](https://docs.docker.com/build/building/secrets/),
 [Build best practices](https://docs.docker.com/build/building/best-practices/)
+
+[Docker build context concepts](https://docs.docker.com/build/concepts/context/)
