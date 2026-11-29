@@ -1,28 +1,87 @@
 # Release workflow
 
-The manual **Prepare or publish a release** workflow resolves one committed source, runs the
-existing Linux and macOS validation gates, and builds a verified GitHub Actions artifact.
-Publication and GitHub attestations require separate opt-ins. The ordinary push and pull request
-workflow continues to validate the repository. [Release workflow](../.github/workflows/release.yml)
-· [Validation workflow](../.github/workflows/validate.yml)
+Use **Prepare release pull request** to review and merge version metadata and changelog changes.
+After merging, create the annotated tags and use **Preview or publish a release** to build and
+approve the artifacts. Both workflows run the existing validation jobs on Linux and macOS.
+[Preparation workflow](../.github/workflows/release-prepare.yml) ·
+[Publication workflow](../.github/workflows/release.yml) ·
+[Validation workflow](../.github/workflows/validate.yml)
 
-## Dispatch inputs
+## Prepare the release pull request
 
-| Input            | Meaning                                                                                                                                      |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mode`           | `toolkit` prepares the complete toolkit snapshot. `skills` prepares standalone releases. `combined` prepares both. The default is `toolkit`. |
-| `revision`       | Full lowercase Git commit SHA. Blank selects the dispatch commit.                                                                            |
-| `skills`         | Comma-separated skill IDs for `skills` or `combined`.                                                                                        |
-| `all_skills`     | Explicitly select all standalone skills in the committed catalog. Leave `skills` blank when using it.                                        |
-| `publish`        | Requests publication. Defaults to `false`.                                                                                                   |
-| `approved_tags`  | Exact comma-separated set of existing release tags. Required only with `publish: true`.                                                      |
-| `recover_drafts` | Optional comma-separated `tag=ID` pairs for existing releases verified by a maintainer. Each tag must be approved for publication.           |
-| `attest`         | Opt in to build attestations for ZIPs with `publish: true`. Requires the source to be the dispatch commit and defaults to `false`.           |
+Dispatch **Prepare release pull request** from the current protected `main`. The workflow reads
+published release history, validates the scope and versions, and supplies a summary and a
+`release-preparation-*` Actions artifact with the proposed changelog and diff.
 
-Start with `publish: false`. For a first-release preview, choose `combined` and `all_skills` to
-prepare one toolkit release and every standalone release. Download the `verified-release-bundle-*`
-Actions artifact and review `notes.md` and `assets/` under `toolkit/` and each `skill-<id>/`. An
-Actions artifact is a preparation result.
+| Input        | Meaning                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------- |
+| `mode`       | `toolkit`, `skills`, or `combined`. The default is `toolkit`.                                                 |
+| `skills`     | Comma-separated standalone skill IDs. Use only with `skills` or `combined`.                                   |
+| `all_skills` | Select all standalone skills from the catalog. Leave `skills` blank.                                          |
+| `initial`    | Preserve current versions when the selected components have no published baseline. Leave `versions` blank.    |
+| `versions`   | One `ID=keep\|patch\|minor\|major\|VERSION` decision per selected component. Use `toolkit` as the toolkit ID. |
+| `apply`      | Create or update the preparation branch and pull request after validation. Defaults to `false`.               |
+
+For the first combined release, select `mode: combined`, `all_skills: true`, and `initial: true`.
+Leave `skills` and `versions` blank. The current catalog yields 22 release identities at `0.1.0`.
+Preview with `apply: false`, then repeat the dispatch with `apply: true` after reviewing the
+proposed changes.
+
+For later releases, choose the increment deliberately. For example, select `toolkit` with
+`toolkit=patch`, `skills` with `skills: review-code,test-code` and
+`versions: review-code=minor,test-code=0.2.1`, or add `toolkit=major` to those decisions in
+`combined` mode. Use `ID=keep` when main already contains the intended unpublished version or when
+preparing a standalone release of the exact version previously distributed in a toolkit snapshot. A
+published standalone release identity cannot be prepared again. For a toolkit release, changed
+packages must have increments even if they are distributed only through the toolkit. Explicit
+`all_skills` selection still requires an explicit decision for every selected component.
+
+Optional local preview uses the same planner, an up-to-date fetch of `main`, git-cliff 2.14.2 on
+`PATH`, and a GitHub token supplied to the process as `GH_TOKEN` with access to the repository's
+release metadata. Keep tokens out of commands, logs, and shell history. The hosted workflow supplies
+its built-in token. Local version inspection and Git tag operations use no GitHub token.
+
+```sh
+task version
+task version:list
+task version:check
+task release:prepare:preview -- --mode combined --all-skills --initial --rev origin/main
+task release:prepare:preview -- --mode toolkit --versions toolkit=patch
+```
+
+Use `--rev` to pin the preview to the main tip you reviewed. The apply job reruns the planner,
+compares its generated files with the same run's verified preview, and opens or updates the
+dedicated `release/prepare` pull request. It changes only `CHANGELOG.md`, the catalog if versions
+change, and the generated README version if the toolkit version changes. Commit titles use
+`chore(release): prepare v<VERSION>`, `chore(release): prepare <skill>/v<VERSION>`, or
+`chore(release): prepare skills <tag>, <tag>` with skill tags sorted by ID. If that list exceeds
+GitHub's title limit, the title uses the skill count and a digest of the ordered tags.
+
+Review the pull request and approve any pending **Validate skills** workflow runs. Manually merge
+after the required checks and reviews pass. If main advances, rerun preparation before merging to
+bring the candidate up to date. Squash or merge the PR and use the resulting immutable **merged
+commit SHA** on main's first-parent history for tags and publication. A rebase that replays multiple
+preparation commits does not preserve the required direct parent.
+
+## Preview and publish artifacts
+
+| Input            | Meaning                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------- |
+| `mode`           | Same scope used in the merged preparation.                                                     |
+| `revision`       | Full lowercase SHA of the merged preparation. Blank selects the dispatch commit.               |
+| `skills`         | Same standalone selection used in preparation, when selecting by ID.                           |
+| `all_skills`     | Select all standalone skills in the committed catalog. Leave `skills` blank.                   |
+| `publish`        | Requests publication. Defaults to `false`.                                                     |
+| `approved_tags`  | Exact comma-separated set of existing release tags. Required only with `publish: true`.        |
+| `recover_drafts` | Optional comma-separated `tag=ID` pairs for drafts confirmed by a maintainer.                  |
+| `attest`         | Opt in to build attestations for ZIPs. Requires publication and the dispatch commit as source. |
+
+After merging, prepare and push the exact annotated tag set using the commands below. Dispatch
+**Preview or publish a release** with the merged SHA, the same scope, and `publish: false`. Inspect
+`notes.md` and `assets/` in the resulting `verified-release-bundle-*` artifact. Verify the source,
+versions, tag identities, ZIPs, and checksums before enabling publication. Then repeat the dispatch
+with the same SHA and scope, `publish: true`, and the exact tags printed by the tag tool. Approve
+the protected environment only after reviewing the verified bundle.
 [GitHub Actions artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts)
 
 ## Release identities and baselines
@@ -56,21 +115,25 @@ Use a clean checkout and an explicit committed revision reachable from the curre
 GitHub token or CLI. For preparation and deletion, configure a single identical fetch and push URL
 for the selected remote so the inspected and written refs belong to the same destination.
 
-Run the release workflow with `publish: false` to check published-version baselines. That workflow
-reads GitHub release records and fails if it cannot verify the required metadata.
+Always use the merged preparation SHA for new release tags. The publication workflow validates the
+prepared changelog, committed catalog, release scope, and annotated tag targets. It fails if GitHub
+release metadata cannot be verified. The Git commands verify that the selected tags match the
+committed preparation and that the revision is on the default branch's first-parent history.
 
 ```sh
-task release:tags:toolkit -- --rev main
-task release:tags:skills -- --rev main --skill review-code --skill test-code
-task release:tags:all -- --rev main
-task release:tags:combined -- --rev main --all-skills --dry-run
+task release:tags:toolkit -- --rev MERGED_SHA
+task release:tags:skills -- --rev MERGED_SHA --skill review-code --skill test-code
+task release:tags:all -- --rev MERGED_SHA
+task release:tags:combined -- --rev MERGED_SHA --all-skills --dry-run
 ```
 
 Pass `--apply` to create the missing annotated local tags in one transaction. Existing tags must be
 annotated and resolve to the selected commit. A local tag and its counterpart at origin must agree
 on the tag object as well as the commit. Tag preparation prints the release workflow inputs and,
 once the pending local tags exist, a separate atomic push command. That command pins the tag object
-IDs and expects the destination tags to be absent. Review it before pushing.
+IDs and expects the destination tags to be absent. Review it before pushing. If you create a
+prepared tag set in multiple commands, combine all approved tags and use the full prepared scope
+when dispatching publication.
 
 ## Inspect or retire release tags
 
@@ -118,21 +181,28 @@ not change releases, drafts, or repository protection.
 [GitHub release visibility](https://docs.github.com/en/rest/releases/releases#list-releases) ·
 [Git atomic push and leases](https://git-scm.com/docs/git-push)
 
-## Generate the changelog
+## Generate or verify the changelog
 
-Install git-cliff 2.14.2 on your PATH. The prepare job installs the same version with a pinned
-checksum. Render or check the published toolkit changelog at an explicit committed upper bound.
+Preparation writes the candidate entries before publication. git-cliff uses explicit committed
+ranges with verified published baselines, separates toolkit and standalone skill entries, and keeps
+meaningful breaking-change markers. Skill histories follow stable IDs across package path
+relocations. Bare tags and drafts are excluded. A skill's version history also accounts for packages
+already distributed in toolkit snapshots.
+
+A prepared entry links its version to a source and frozen published baselines. GitHub release notes
+reuse the entry's changes verbatim and add the source SHA and artifact verification instructions.
+The committed status says to verify publication on GitHub. The next preparation labels confirmed
+releases as published and preserves their historical change entries. Publication does not update
+main or require a follow-up changelog commit.
+
+Install git-cliff 2.14.2 locally to regenerate or check an existing candidate in a checkout of that
+candidate. These operations verify GitHub release history before rendering.
 
 ```sh
-task changelog:generate -- --rev main
-task changelog:check -- --rev main
+task changelog:check -- --rev MERGED_SHA
+task changelog:generate -- --rev MERGED_SHA
 ```
 
-The changelog uses verified published toolkit releases. The release preview includes Conventional
-Commits for each proposed package and keeps independent skill history separate from toolkit history.
-Skill notes follow the stable ID across category moves and include changes to its package paths.
-Commits after the selected revision, draft releases, and bare tags do not contribute release
-boundaries. Versions come from the committed catalog.
 [git-cliff documentation](https://git-cliff.org/docs/)
 
 The reused validation workflow scans the selected source's complete Git history for secrets with
@@ -141,6 +211,24 @@ same revision locally with `task security:secrets -- REV`.
 [Local validation prerequisites](../CONTRIBUTING.md#verify-changes)
 
 ## Approval and repository settings
+
+For preparation, enable **Allow GitHub Actions to create and approve pull requests** in repository
+Actions settings if organization policy permits it. Keep required reviews and checks on protected
+`main`, dismiss stale approvals when the branch changes, and allow the workflow token to write the
+dedicated `release/prepare` branch. Preview and validation have read-only permissions. Apply alone
+has `contents: write` and `pull-requests: write`. The workflow uses the built-in token and requests
+neither auto-approval nor auto-merge.
+
+GitHub documents that token-created or token-updated pull requests can create approval-required
+`pull_request` workflow runs. Inspect the PR's **Checks** tab and approve those runs as a
+maintainer. Push workflows from the built-in token normally do not run. If required pull request
+checks do not start, use a permitted maintainer-triggered PR event and confirm the required checks
+on the resulting revision before merging. Do not substitute a preview run for required pull request
+checks.
+[GitHub Actions token behavior](https://docs.github.com/en/actions/concepts/security/github_token) ·
+[Repository Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)
+
+For publication:
 
 1. Confirm public distribution is approved, including the current licensing decision. Create the
    `release-publication` environment with required reviewers and restrict deployments to the
@@ -174,8 +262,8 @@ against the selected Git commit. Independent releases get their own manifest and
 `task package:verify -- --rev SHA --output DIR` to reproduce that check on a downloaded release.
 [Packaging guide](packaging.md)
 
-Preparation uses read-only contents permission. The gated publication job has `contents: write` and
-`actions: read` to verify environment settings. Optional native GitHub build provenance uses a
+Artifact preview uses read-only contents permission. The gated publication job has `contents: write`
+and `actions: read` to verify environment settings. Optional native GitHub build provenance uses a
 separate gated job with `attestations: write` and `id-token: write` for the verified ZIPs. When
 enabled, that job must succeed before publication. `gh attestation verify FILE --repo ih0r-d/skills`
 verifies build provenance. GitHub immutable release attestations bind the release tag, commit, and
@@ -208,17 +296,21 @@ marker requires maintainer review. A new dispatch should use the updated `main` 
 same source revision, mode, and approved tags. Keep `attest: false` when the source and workflow
 commits differ.
 
-For recovery of the initial combined release, select revision
-`81b7c5b72d93f9fc8c0b1875266228eaafb98aa1`, mode `combined`, and `all_skills: true`. Leave `skills`
-empty. To publish, request `publish: true` with the original 25 approved tags and approve the
-publication environment when prompted. Keep the original tags at the verified source.
+If preparation was interrupted after the branch was pushed, dispatch the same apply request again.
+The workflow reuses identical commits and pull requests and reconciles uncertain API writes by
+reading state. If main advances before the push, rerun from main. If it advances after the push, the
+next apply fast-forwards the managed branch against current main. If the branch contains unrelated
+commits or the PR targets another branch, the workflow stops. Inspect it before retrying. After a
+release preparation has merged, complete publication or revert the unfinished preparation through a
+reviewed PR before preparing a different release.
 
-After `0.1.0` is published, refresh the toolkit changelog. For a subsequent toolkit patch release,
-explicitly bump the toolkit to `0.1.1` in a separate change if release tooling fixes are the only
-changes. Keep the unchanged skill versions and select a toolkit-only release from the new versioned
-commit.
+Preview may have limited draft visibility with a read-only token. The write-enabled apply and
+publication jobs verify release and draft state before making changes. If GitHub returns an
+authorization, network, or inconsistent metadata error, restore access and resume through preview.
+Do not infer that an unavailable release listing is empty. For conflicting tag identities, inspect
+local and remote tag objects, preserve published tags, and use a new version if necessary.
 
-For local dry-run coverage, run `python3 -B -m unittest discover -s tests -p 'test_release.py' -v`.
+For local dry-run coverage, run `python3 -B -m unittest discover -s tests -p 'test_release*.py' -v`.
 These tests use disposable Git repositories and mocked GitHub operations. The planned marketplace
 tooling can consume each release's manifest and ZIP directly.
 [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace)

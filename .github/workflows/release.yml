@@ -1,4 +1,4 @@
-name: Prepare or publish a release
+name: Preview or publish a release
 
 on:
   workflow_dispatch:
@@ -52,6 +52,7 @@ env:
 
 jobs:
   resolve:
+    if: github.ref_protected && github.ref == 'refs/heads/main' && github.event.repository.default_branch == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -65,6 +66,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           revision=$(python3 -B tooling/release.py resolve)
           printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
@@ -93,20 +96,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Install checksum-verified git-cliff
-        working-directory: ${{ runner.temp }}
-        run: |
-          archive=git-cliff-2.14.2-x86_64-unknown-linux-gnu.tar.gz
-          curl --fail --silent --show-error --location --retry 2 --max-time 30 \
-            --output "$archive" "https://github.com/orhun/git-cliff/releases/download/v2.14.2/$archive"
-          printf '%s  %s\n' 24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4 "$archive" \
-            | sha256sum --check --strict
-          tar -xzf "$archive" git-cliff-2.14.2/git-cliff
-          printf '%s\n' "$RUNNER_TEMP/git-cliff-2.14.2" >> "$GITHUB_PATH"
+        run: bash tooling/install_git_cliff.sh
       - name: Prepare verified batches and release notes
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_REVISION: ${{ needs.resolve.outputs.revision }}
         run: python3 -B tooling/release.py prepare "$RUNNER_TEMP/release-bundle"
+      - name: Record validation status
+        run: printf '%s\n' 'Source validation passed on Linux and macOS and in the static checks job.' >> "$GITHUB_STEP_SUMMARY"
       - name: Upload verified release bundle
         id: transfer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

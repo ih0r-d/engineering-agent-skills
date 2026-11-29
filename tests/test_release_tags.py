@@ -15,6 +15,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tooling"))
 
 import release_tags
+from release_plan import PREPARATION_HEADER
 import skills
 import versioning
 
@@ -45,6 +46,10 @@ class ReleaseTagsFixture(unittest.TestCase):
             folder = self.root / "skills/engineering" / name
             folder.mkdir(parents=True)
             (folder / "SKILL.md").write_text(f"---\nname: {name}\ndescription: Fixture.\n---\n# Workflow\n")
+        self.base = self.record()
+        data = {"source": self.base, "baselines": {},
+                "versions": {"toolkit": "0.1.0", "alpha": "0.1.0", "beta": "0.1.0"}}
+        (self.root / "CHANGELOG.md").write_text(f"# Changelog\n\n{PREPARATION_HEADER}{json.dumps(data)} -->\n")
         self.commit = self.record()
         self.origin = release_tags.Origin("main", self.commit, {})
 
@@ -87,6 +92,20 @@ class ReleaseTagsFixture(unittest.TestCase):
 
 
 class ReleaseTagsTests(ReleaseTagsFixture):
+    def test_creation_requires_the_merged_preparation_revision(self) -> None:
+        with self.assertRaisesRegex(skills.SkillError, "require the merged release preparation revision"):
+            release_tags.plan_tags(self.base, "toolkit", [], False, self.origin)
+        later = self.record_distinct()
+        with self.assertRaisesRegex(skills.SkillError, "first parent"):
+            release_tags.plan_tags(later, "toolkit", [], False, release_tags.Origin("main", later, {}))
+        tree = versioning.git("rev-parse", f"{self.commit}^{{tree}}").decode().strip()
+        merged = versioning.git("commit-tree", tree, "-p", self.base, "-p", self.commit,
+                                "-m", "Merge release preparation").decode().strip()
+        origin = release_tags.Origin("main", merged, {})
+        with self.assertRaisesRegex(skills.SkillError, "reachable from the origin default branch"):
+            release_tags.plan_tags(self.commit, "toolkit", [], False, origin)
+        self.assertEqual(merged, release_tags.plan_tags(merged, "toolkit", [], False, origin).commit)
+
     def test_modes_and_preview_are_read_only(self) -> None:
         for mode, names, all_skills, tags in [
             ("toolkit", [], False, ["v0.1.0"]),

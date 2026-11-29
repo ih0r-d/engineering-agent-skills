@@ -85,7 +85,8 @@ class GitHub:
         records = []
         ids = set()
         for page in range(1, 1001):
-            batch = self.request(f"{path}?per_page=100&page={page}")
+            separator = "&" if "?" in path else "?"
+            batch = self.request(f"{path}{separator}per_page=100&page={page}")
             if not isinstance(batch, list):
                 raise SkillError(f"Unexpected GitHub listing for {path}")
             for item in batch:
@@ -129,13 +130,15 @@ class GitHub:
             for rule in environment.get("protection_rules", [])
         ))
 
-    def tag_commit(self, tag: str) -> str | None:
+    def tag_commit(self, tag: str, *, annotated: bool = False) -> str | None:
         ref = self.request(f"/git/ref/tags/{quote(tag, safe='/')}", missing_ok=True)
         if ref is None:
             return None
         if ref.get("ref") != f"refs/tags/{tag}":
             raise SkillError(f"GitHub did not return the exact tag {tag}")
         obj = ref["object"]
+        if annotated and obj["type"] != "tag":
+            raise SkillError(f"Release tag {tag} must be annotated")
         seen = set()
         while True:
             oid = obj["sha"]
@@ -147,6 +150,15 @@ class GitHub:
                 raise SkillError(f"Tag {tag} does not identify a commit")
             seen.add(oid)
             obj = self.request(f"/git/tags/{oid}")["object"]
+
+    def preparation_pulls(self, head: str) -> list[dict]:
+        owner = self.repository.split("/")[0]
+        return self.pages(f"/pulls?state=open&head={quote(f'{owner}:{head}', safe='')}")
+
+    def write_preparation_pull(self, fields: dict, number: int | None = None) -> dict:
+        if number is None:
+            return self.request("/pulls", method="POST", fields=fields)
+        return self.request(f"/pulls/{number}", method="PATCH", fields=fields)
 
     def create_draft(self, tag: str, commit: str, title: str, notes: Path) -> dict:
         if self.tag_commit(tag) != commit:

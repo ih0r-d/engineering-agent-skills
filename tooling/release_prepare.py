@@ -1,0 +1,363 @@
+"""Preview release preparation or apply it from the protected GitHub workflow."""
+
+from __future__ import annotations
+
+import argparse
+from base64 import b64encode
+from dataclasses import dataclass
+import difflib
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+import changelog
+from github_release import GitHub, GitHubError, RETRY_DELAYS, SHA
+import package_skills as packaging
+import release
+from release_candidate import Candidate, proposed_snapshot, read_candidate, release_metadata_files, render, source_file, verify
+from release_plan import PREPARATION_FILES, Plan
+from release_tags import network_git, require_same_remote, resolve_source
+import skills
+from skills import SkillError, version_parts
+import versioning
+
+BRANCH = "release/prepare"
+REF = f"refs/heads/{BRANCH}"
+BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
+COMMIT_MARKER = "Release-Preparation: automated-v1"
+PULL_MARKER = "<!-- engineering-agent-skills-release-preparation -->"
+
+
+@dataclass(frozen=True)
+class Proposal:
+    candidate: Candidate
+    files: dict[str, str]
+    summary: str
+    diff: str
+
+    @property
+    def digest(self) -> str:
+        return hashlib.sha256(json.dumps(self.files, sort_keys=True).encode()).hexdigest()
+
+
+def targets_from_request(snapshot, env: dict[str, str]) -> dict[str, str]:
+    mode = env.get("PREPARE_MODE", "toolkit")
+    names = release.csv(env.get("PREPARE_SKILLS", ""), "Skills")
+    all_skills = release.flag(env, "PREPARE_ALL_SKILLS")
+    if mode not in packaging.MODES or (names and all_skills):
+        raise SkillError("Choose a release scope and either selected skills or all skills")
+    selected = packaging.select_skills(mode, names, all_skills, snapshot.packages)
+    if "toolkit" in selected:
+        raise SkillError("The toolkit version selector is reserved")
+    current = {name: snapshot.packages[name].version for name in selected}
+    if mode != "skills":
+        current["toolkit"] = snapshot.catalog["version"]
+    arguments = release.csv(env.get("PREPARE_VERSIONS", ""), "Version decisions")
+    if release.flag(env, "PREPARE_INITIAL"):
+        if arguments:
+            raise SkillError("Initial preparation preserves the current versions. Leave version decisions empty.")
+        return current
+
+    decisions = {}
+    for argument in arguments:
+        name, separator, value = argument.partition("=")
+        if not separator or name not in current or name in decisions or not value:
+            raise SkillError("Use one version decision (ID=keep|patch|minor|major|VERSION) per selected component")
+        before = current[name]
+        after = (versioning.increment(before, value) if value in versioning.INCREMENTS else
+                 before if value == "keep" else value)
+        version_parts(after)
+        if version_parts(after) < version_parts(before):
+            raise SkillError(f"{name}: target {after} downgrades {before}")
+        decisions[name] = after
+    if current.keys() != decisions.keys():
+        raise SkillError("Specify a version decision for every selected component (use ID=keep explicitly)")
+    return decisions
+
+
+def prepare_proposal(source: str, remote: GitHub, env: dict[str, str]) -> Proposal:
+    _, before = versioning.baseline_snapshot(source)
+    if before.catalog["version"] is None:
+        raise SkillError("Main must contain a versioned catalog")
+    versions = targets_from_request(before, env)
+    history = release.released_history(remote)
+    existing = read_candidate(source_file(source, "CHANGELOG.md"))
+    if existing and any(target.tag not in history.published for target in existing.targets):
+        raise SkillError("Main already contains an unfinished release preparation. "
+                         "Resume that release or revert its preparation through a pull request.")
+    if release.flag(env, "PREPARE_INITIAL"):
+        if any((history.toolkit if name == "toolkit" else history.skills.get(name)) for name in versions):
+            raise SkillError("Initial mode requires no published baseline for the selected components")
+
+    snapshot = proposed_snapshot(before, versions)
+    candidate = Candidate(source, versions, {tag: record.commit for tag, record in history.published.items()}, {})
+    plan = Plan(source, snapshot, candidate.targets)
+    commits = {target.tag: remote.tag_commit(target.tag) for target in plan.targets}
+    release.check_plan(plan, history, commits.get)
+    for target in plan.targets:
+        if target.tag in history.releases or commits[target.tag] is not None:
+            raise SkillError(f"Release identity {target.tag} already exists. Inspect releases, drafts, and tags.")
+    files = release_metadata_files(candidate, snapshot)
+    files["CHANGELOG.md"] = render(candidate, snapshot, history)
+    diff = []
+    for name in PREPARATION_FILES:
+        previous = source_file(source, name)
+        diff.extend(difflib.unified_diff(previous.splitlines(keepends=True), files[name].splitlines(keepends=True),
+                                         f"a/{name}", f"b/{name}"))
+    lines = ["## Release preparation", "", f"Source revision: `{source}`",
+             f"Scope: **{env.get('PREPARE_MODE', 'toolkit')}**", "",
+             "| Component | Published version | Main version | Target version | Package change | Expected tag |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    includes_toolkit = "toolkit" in versions
+    for name in sorted(versions.keys() | (snapshot.packages.keys() if includes_toolkit else set())):
+        is_toolkit = name == "toolkit"
+        baseline = history.toolkit if is_toolkit else history.skills.get(name)
+        old = before.catalog["version"] if is_toolkit else before.packages[name].version
+        new = versions.get(name, old)
+        published = (baseline.snapshot.catalog["version"] if is_toolkit else
+                     baseline.snapshot.packages[name].version) if baseline else "unpublished"
+        if baseline is None:
+            change = "initial"
+        elif is_toolkit:
+            change = "changed" if baseline.snapshot.packages != snapshot.packages or (
+                baseline.snapshot.catalog["categories"] != snapshot.catalog["categories"]) else "unchanged"
+        else:
+            change = "changed" if baseline.snapshot.packages[name].files != snapshot.packages[name].files else "unchanged"
+        tag = next((t.tag for t in plan.targets if (t.skill or "toolkit") == name), "toolkit snapshot only")
+        lines.append(f"| {name} | {published} | {old} | {new} | {change} | `{tag}` |")
+    if includes_toolkit and history.toolkit:
+        removed = sorted(history.toolkit.snapshot.packages.keys() - snapshot.packages.keys())
+        if removed:
+            lines.extend(["", "Skills removed from the toolkit snapshot: " + ", ".join(removed)])
+    changed_files = [name for name in PREPARATION_FILES if source_file(source, name) != files[name]]
+    recorded = read_candidate(files["CHANGELOG.md"])
+    lines.extend(["", f"Generated changes: {', '.join(changed_files)}.", "",
+                  "### Changelog summary", ""])
+    for tag, changes in recorded.changes.items():
+        count = sum(line.startswith("- ") for line in changes.splitlines())
+        lines.append(f"- `{tag}`: {changes.splitlines()[0]} {count} Conventional Commit entries.")
+    lines.extend(["", "Validation: published baselines, version transitions, tag conflicts, and deterministic changelog passed.",
+                  "", "Review the generated changelog for the release notes. Merge only after required checks pass.", ""])
+    return Proposal(candidate, files, "\n".join(lines), "".join(diff))
+
+
+def current_main(remote: GitHub) -> str:
+    name, tip, protected = remote.default_branch()
+    if name != "main" or not protected or not SHA.fullmatch(tip):
+        raise SkillError("Release preparation requires main to be the protected default branch")
+    return tip
+
+
+def select_source(remote: GitHub, revision: str | None) -> str:
+    source = current_main(remote)
+    if revision and source != revision:
+        raise SkillError("Main advanced since preparation started. Start a new preview from main.")
+    if versioning.git("rev-parse", "--verify", f"{source}^{{commit}}").decode().strip() != source:
+        raise SkillError("Fetch the verified main revision before preparing the release")
+    return source
+
+
+def git_transport(remote: GitHub, args: list[str]) -> str:
+    value = b64encode(f"x-access-token:{remote.token}".encode()).decode()
+    try:
+        return network_git(["-c", "core.hooksPath=/dev/null", *args], config={
+            "http.https://github.com/.extraheader": f"AUTHORIZATION: basic {value}",
+            "credential.helper": "",
+        })
+    except (OSError, subprocess.SubprocessError) as error:
+        raise SkillError("Git could not confirm the preparation branch operation. Inspect the branch and rerun.") from error
+
+
+def branch_tip(remote: GitHub) -> str | None:
+    result = git_transport(remote, ["ls-remote", "--refs", "--", "origin", REF]).splitlines()
+    if not result:
+        return None
+    oid, separator, ref = result[0].partition("\t")
+    if len(result) != 1 or not separator or ref != REF or not SHA.fullmatch(oid):
+        raise SkillError("Git did not return the exact preparation branch")
+    return oid
+
+
+def assert_managed(source: str, head: str, remote: GitHub) -> None:
+    log = versioning.git("log", "-z", "--format=%ae%x00%B", f"{source}..{head}").decode().split("\0")
+    tip = versioning.git("show", "-s", "--format=%ae%x00%B", head).decode().split("\0", 1)
+    if any(author != BOT_EMAIL or COMMIT_MARKER not in message.splitlines()
+           for author, message in [tip, *zip(log[::2], log[1::2])]):
+        raise SkillError("The preparation branch contains unrelated commits. Inspect it before retrying.")
+    candidate = read_candidate(source_file(head, "CHANGELOG.md"))
+    if candidate is None:
+        raise SkillError("The existing preparation branch has no release metadata")
+    _, snapshot = versioning.baseline_snapshot(head)
+    verify(Plan(head, snapshot, candidate.targets), release.released_history(remote), regenerate=True)
+
+
+def make_commit(proposal: Proposal, head: str | None) -> str:
+    source = proposal.candidate.source
+    with tempfile.TemporaryDirectory() as directory:
+        index = str(Path(directory) / "index")
+        env = {"GIT_INDEX_FILE": index,
+               **{f"GIT_{role}_NAME": "github-actions[bot]" for role in ("AUTHOR", "COMMITTER")},
+               **{f"GIT_{role}_EMAIL": BOT_EMAIL for role in ("AUTHOR", "COMMITTER")}}
+        versioning.git("read-tree", source, overrides=env)
+        for name, content in proposal.files.items():
+            blob = versioning.git("hash-object", "-w", "--stdin", input_data=content.encode()).decode().strip()
+            versioning.git("update-index", "--add", "--cacheinfo", f"100644,{blob},{name}", overrides=env)
+        tree = versioning.git("write-tree", overrides=env).decode().strip()
+        if head and versioning.git("rev-parse", f"{head}^{{tree}}").decode().strip() == tree:
+            return head
+        parents = ["-p", source]
+        if head and versioning.git("rev-list", "-1", f"{source}..{head}"):
+            parents.extend(["-p", head])
+        return versioning.git("-c", "commit.gpgSign=false", "commit-tree", tree, *parents,
+                              "-m", proposal.candidate.commit_message, "-m", COMMIT_MARKER, overrides=env).decode().strip()
+
+
+def pull_record(remote: GitHub) -> dict | None:
+    existing = remote.preparation_pulls(BRANCH)
+    if not existing:
+        return None
+    if len(existing) != 1:
+        raise SkillError("Multiple open pull requests use the release preparation branch. Reconcile them manually.")
+    pull = existing[0]
+    if (type(pull.get("number")) is not int or pull["number"] < 1
+            or not isinstance(pull.get("body"), str) or not pull["body"].startswith(PULL_MARKER + "\n")
+            or pull["head"]["ref"] != BRANCH or pull["base"]["ref"] != "main"
+            or any(pull[side]["repo"]["full_name"].lower() != remote.repository.lower() for side in ("head", "base"))):
+        raise SkillError("An unrelated pull request uses the preparation branch. Inspect it before retrying.")
+    return pull
+
+
+def open_pull(remote: GitHub, proposal: Proposal, head: str) -> int:
+    title = proposal.candidate.commit_message
+    body = f"{PULL_MARKER}\n\n{proposal.summary}\nSource revision validation: passed in GitHub Actions.\n"
+    current = pull_record(remote)
+    if current and current["head"]["sha"] != head:
+        # GitHub may still be resolving the just-pushed branch.
+        for delay in RETRY_DELAYS:
+            time.sleep(delay)
+            current = pull_record(remote)
+            if current and current["head"]["sha"] == head:
+                break
+        else:
+            raise SkillError("The preparation pull request head has not caught up. Inspect it and rerun.")
+    if current and current["title"] == title and current["body"] == body:
+        return current["number"]
+    fields = {"title": title, "body": body}
+    if current is None:
+        fields.update(head=BRANCH, base="main")
+    try:
+        result = remote.write_preparation_pull(fields, current["number"] if current else None)
+        number = result.get("number")
+        if type(number) is int and number > 0:
+            return number
+    except GitHubError as error:
+        if not error.transient and error.status != 422:
+            raise
+    for delay in (*RETRY_DELAYS, None):
+        result = pull_record(remote)
+        if result and result["head"]["sha"] == head and result["title"] == title and result["body"] == body:
+            return result["number"]
+        if delay is not None:
+            time.sleep(delay)
+    raise SkillError("Could not confirm the pull request write. Inspect open pull requests before rerunning.")
+
+
+def apply(proposal: Proposal, remote: GitHub, env: dict[str, str]) -> str:
+    source = proposal.candidate.source
+    if (not release.flag(env, "PREPARE_APPLY") or env.get("GITHUB_ACTIONS") != "true"
+            or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or env.get("GITHUB_SHA") != source
+            or env.get("GITHUB_REF") != "refs/heads/main" or not remote.token
+            or proposal.digest != env.get("PREPARE_EXPECTED_DIGEST")):
+        raise SkillError("Apply requires the matching validated preview from a manual main workflow")
+    require_same_remote("origin")
+    expected_url = f"https://github.com/{remote.repository}"
+    origin = versioning.git("remote", "get-url", "origin").decode().strip()
+    if origin.removesuffix(".git").lower() != expected_url.lower():
+        raise SkillError("The preparation workflow requires the matching GitHub HTTPS origin")
+
+    head = branch_tip(remote)
+    previous = pull_record(remote)
+    if previous and previous["head"]["sha"] != head:
+        raise SkillError("The preparation branch and pull request disagree. Inspect them and retry.")
+    if head:
+        git_transport(remote, ["fetch", "--no-tags", "--no-write-fetch-head", "--", "origin", head])
+        assert_managed(source, head, remote)
+    commit = make_commit(proposal, head)
+    _, snapshot = versioning.baseline_snapshot(commit)
+    verify(Plan(commit, snapshot, proposal.candidate.targets), release.released_history(remote), regenerate=True)
+    # Re-read the source and release identities immediately before the only ref write.
+    select_source(remote, source)
+    if prepare_proposal(source, remote, env).digest != proposal.digest:
+        raise SkillError("Published baselines changed. Run preparation preview again.")
+    if branch_tip(remote) != head:
+        raise SkillError("The preparation branch changed concurrently. Inspect it and retry.")
+    if commit != head:
+        if head:
+            versioning.git("merge-base", "--is-ancestor", head, commit)
+        git_transport(remote, ["push", "--atomic", "--no-follow-tags", "--no-mirror",
+                               f"--force-with-lease={REF}:{head or ''}", "--", "origin", f"{commit}:{REF}"])
+    if branch_tip(remote) != commit:
+        raise SkillError("Could not confirm the preparation branch. Inspect it before retrying.")
+    select_source(remote, source)
+    number = open_pull(remote, proposal, commit)
+    return f"https://github.com/{remote.repository}/pull/{number}"
+
+
+def write_summary(text: str) -> None:
+    if destination := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(destination).open("a", encoding="utf-8") as stream:
+            stream.write(text + "\n")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["preview", "apply"], nargs="?", default="preview")
+    parser.add_argument("--rev", help="Require this exact main revision")
+    parser.add_argument("--mode", choices=packaging.MODES, default="toolkit")
+    parser.add_argument("--skills", default="", help="Comma-separated skill selection")
+    parser.add_argument("--all-skills", action="store_true")
+    parser.add_argument("--initial", action="store_true")
+    parser.add_argument("--versions", default="", help="Comma-separated ID=keep|patch|minor|major|VERSION choices")
+    parser.add_argument("--report", type=Path, help="Create a new preview report directory")
+    args = parser.parse_args()
+    env = dict(os.environ)
+    try:
+        repository = env.get("GITHUB_REPOSITORY") or changelog.github_repository()
+        remote = GitHub(repository, env.get("GH_TOKEN", ""))
+        source = select_source(remote, resolve_source(args.rev) if args.rev else env.get("GITHUB_SHA"))
+        for key, value in {"MODE": args.mode, "SKILLS": args.skills, "ALL_SKILLS": str(args.all_skills).lower(),
+                           "INITIAL": str(args.initial).lower(), "VERSIONS": args.versions}.items():
+            env.setdefault(f"PREPARE_{key}", value)
+        proposal = prepare_proposal(source, remote, env)
+        print(proposal.summary)
+        if args.command == "apply":
+            url = apply(proposal, remote, env)
+            print(f"Preparation pull request: {url}")
+            write_summary(f"Preparation pull request: {url}\n\n{proposal.summary}")
+        else:
+            write_summary(proposal.summary + "\nPreview complete. No GitHub or Git refs were changed.")
+            if args.report:
+                args.report.mkdir()
+                for name, text in {"summary.md": proposal.summary, "release.patch": proposal.diff,
+                                   "CHANGELOG.md": proposal.files["CHANGELOG.md"]}.items():
+                    (args.report / name).write_text(text, encoding="utf-8")
+            else:
+                print(proposal.diff, end="")
+            if output := env.get("GITHUB_OUTPUT"):
+                with Path(output).open("a", encoding="utf-8") as stream:
+                    stream.write(f"revision={source}\ndigest={proposal.digest}\n")
+    except (SkillError, OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError) as error:
+        message = str(error) if isinstance(error, SkillError) else "Invalid preparation inputs or incomplete GitHub/Git metadata"
+        print(f"ERROR: {message}", file=sys.stderr)
+        write_summary(f"Release preparation stopped. {message}")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

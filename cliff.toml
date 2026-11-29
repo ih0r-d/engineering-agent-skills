@@ -3,7 +3,10 @@ body = """
 {% for group, commits in commits | group_by(attribute="group") %}
 ### {{ group }}
 {% for commit in commits %}
-- {{ commit.message | split(pat="\n") | first | trim | replace(from="@", to="(at)") | replace(from="<", to="&lt;") | replace(from=">", to="&gt;") }} (`{{ commit.id | truncate(length=10, end="") }}`)
+- {% if commit.breaking %}**BREAKING:** {% endif %}{{ commit.message | split(pat="\n") | first | trim | replace(from="@", to="(at)") | replace(from="<", to="&lt;") | replace(from=">", to="&gt;") }} (`{{ commit.id | truncate(length=10, end="") }}`)
+{%- for footer in commit.footers %}
+{%- if footer.breaking %} — {{ footer.value | replace(from="\n", to=" ") | trim | replace(from="@", to="(at)") | replace(from="<", to="&lt;") | replace(from=">", to="&gt;") }}{% endif %}
+{%- endfor %}
 {%- endfor %}
 {% endfor %}
 """
@@ -12,10 +15,12 @@ trim = true
 [git]
 conventional_commits = true
 filter_unconventional = true
+protect_breaking_commits = true
 # Only verified GitHub releases define boundaries. A commit may carry several tags.
 tag_pattern = "^$"
 sort_commits = "oldest"
 commit_parsers = [
+  { message = '^chore\(release\): prepare ', skip = true },
   { message = "^feat", group = "Features" },
   { message = "^fix", group = "Fixes" },
   { message = "^perf", group = "Performance" },

@@ -12,7 +12,8 @@ import sys
 
 import package_skills as packaging
 import skills
-from release_plan import Plan, plan_for_revision, target_from_tag
+from release_plan import (Plan, plan_for_revision, preparation_metadata, target_from_tag, verify_main_revision,
+                          verify_preparation_source)
 from skills import SkillError, version_parts
 from versioning import baseline_snapshot, git
 
@@ -60,8 +61,13 @@ def require_same_remote(remote: str) -> None:
         raise SkillError(f"Configure one identical fetch and push URL for {remote}")
 
 
-def network_git(args: list[str]) -> str:
+def network_git(args: list[str], *, config: dict[str, str] | None = None) -> str:
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https:ssh:file"}
+    if config:
+        env["GIT_CONFIG_COUNT"] = str(len(config))
+        for index, (key, value) in enumerate(config.items()):
+            env[f"GIT_CONFIG_KEY_{index}"] = key
+            env[f"GIT_CONFIG_VALUE_{index}"] = value
     return subprocess.run(["git", *args], cwd=skills.REPOSITORY, env=env, capture_output=True,
                           check=True, text=True, timeout=30).stdout
 
@@ -163,9 +169,17 @@ def write_tags(plan: Plan, local: dict[str, TagRef], origin: Origin) -> dict[str
 def plan_tags(revision: str, mode: str, names: list[str], all_skills: bool, origin: Origin) -> Plan:
     plan = plan_for_revision(revision, mode, names, all_skills)
     try:
-        git("merge-base", "--is-ancestor", plan.commit, origin.tip)
+        verify_main_revision(plan.commit, origin.tip)
     except SkillError as error:
         raise SkillError("The release source must be reachable from the origin default branch. Fetch origin and retry.") from error
+    has_changelog = git("ls-tree", plan.commit, "--", "CHANGELOG.md")
+    text = git("show", f"{plan.commit}:CHANGELOG.md").decode() if has_changelog else ""
+    metadata = preparation_metadata(text)
+    if metadata is None:
+        raise SkillError("New release tags require the merged release preparation revision")
+    verify_preparation_source(metadata["source"], plan.commit)
+    if any(metadata["versions"].get(target.skill or "toolkit") != target.version for target in plan.targets):
+        raise SkillError("Selected tags must match versions in the merged release preparation")
     return plan
 
 

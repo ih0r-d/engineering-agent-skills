@@ -80,23 +80,28 @@ def toolkit_changelog(revision: str, history) -> str:
 
 def main() -> int:
     from release import released_history
+    from release_candidate import read_candidate, render, source_file
+    from versioning import baseline_snapshot
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rev", required=True, help="Committed upper bound for published toolkit history")
-    parser.add_argument("--check", action="store_true", help="Verify that CHANGELOG.md matches published history")
+    parser.add_argument("--rev", required=True, help="Committed candidate or upper bound for legacy published history")
+    parser.add_argument("--check", action="store_true", help="Verify CHANGELOG.md without writing it")
     args = parser.parse_args()
     try:
         revision = git("rev-parse", "--verify", "--end-of-options", f"{args.rev}^{{commit}}").decode().strip()
         remote = GitHub(github_repository(), os.environ.get("GH_TOKEN", ""), public=True)
-        text = toolkit_changelog(revision, released_history(remote))
+        history = released_history(remote)
+        prepared = read_candidate(source_file(revision, "CHANGELOG.md"))
+        text = (render(prepared, baseline_snapshot(revision)[1], history) if prepared else
+                toolkit_changelog(revision, history))
         output = skills.REPOSITORY / "CHANGELOG.md"
         if args.check:
             if output.read_text(encoding="utf-8") != text:
-                raise SkillError("CHANGELOG.md differs from published toolkit history. Run task changelog:generate.")
-            print("PASS: CHANGELOG.md matches published toolkit history")
+                raise SkillError("CHANGELOG.md differs from verified release history. Check the selected revision.")
+            print("PASS: CHANGELOG.md matches verified release history")
         else:
             output.write_text(text, encoding="utf-8")
-            print("Wrote CHANGELOG.md from published toolkit history")
+            print("Wrote CHANGELOG.md from verified release history")
     except (SkillError, OSError, KeyError, TypeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
