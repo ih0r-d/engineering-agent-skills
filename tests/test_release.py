@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 TOOLING = Path(__file__).resolve().parents[1] / "tooling"
 sys.path.insert(0, str(TOOLING))
@@ -256,6 +258,34 @@ class ReleaseTests(unittest.TestCase):
             release.prepare(plan, self.remote, self.bundle)
         self.assertFalse(self.bundle.exists())
 
+    def test_renamed_repository_resolves_published_baselines(self) -> None:
+        self.seed(self.commit, release.Target(None, "0.1.0"))
+        self.change("alpha", "0.2.0")
+        newer = self.record_commit()
+        self.seed(newer, release.Target("alpha", "0.2.0"))
+        for tag, record in self.remote.records.items():
+            record["html_url"] = f"https://github.com/example/former-name/releases/tag/{tag}"
+        responses = {"/releases?per_page=100&page=1": self.remote.releases()}
+        for tag, record in self.remote.records.items():
+            responses[f"/git/ref/tags/{tag}"] = {
+                "ref": f"refs/tags/{tag}", "object": {"type": "commit", "sha": self.remote.tags[tag]},
+            }
+            responses[f"/releases/{record['id']}/assets?per_page=100&page=1"] = [
+                {"id": index, **asset} for index, asset in enumerate(self.remote.assets(record["id"]), 1)
+            ]
+        api = "https://api.github.com/repos/ih0r-d/skills"
+        remote = github_release.GitHub("ih0r-d/skills", "mock-token")
+
+        def respond(request, *, timeout):
+            self.assertTrue(request.full_url.startswith(api + "/"))
+            return BytesIO(json.dumps(responses[request.full_url.removeprefix(api)]).encode())
+
+        with patch.object(remote.opener, "open", side_effect=respond):
+            history = release.released_history(remote)
+        self.assertEqual(self.commit, history.toolkit.commit)
+        self.assertEqual(newer, history.skills["alpha"].commit)
+        self.assertEqual(self.commit, history.skills["beta"].commit)
+
     def test_older_toolkit_cannot_bypass_newer_independent_baseline(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))
         self.change("alpha", "0.2.0")
@@ -360,6 +390,23 @@ class GitHubProtocolTests(unittest.TestCase):
         with patch.object(self.remote, "request", side_effect=[records, [{"id": 2}]]):
             with self.assertRaisesRegex(skills.SkillError, "duplicated"):
                 self.remote.releases()
+
+    def test_release_cli_uses_current_repository_slug(self) -> None:
+        remote = github_release.GitHub("ih0r-d/skills", "mock-token")
+        with patch.object(github_release.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+            remote.upload("v0.1.0", [Path("artifact.zip")])
+        self.assertEqual([
+            "gh", "release", "upload", "v0.1.0", "artifact.zip", "--repo", "github.com/ih0r-d/skills",
+        ], run.call_args.args[0])
+
+    def test_repository_redirect_fails_with_current_name_guidance(self) -> None:
+        url = "https://api.github.com/repos/example/project/releases?per_page=100&page=1"
+        redirect = HTTPError(url, 301, "Moved Permanently",
+                             {"Location": "https://api.github.com/repositories/123/releases"}, None)
+        with patch.object(self.remote.opener, "open", side_effect=redirect) as opener:
+            with self.assertRaisesRegex(skills.SkillError, "Use the repository's current owner/name"):
+                self.remote.releases()
+        opener.assert_called_once()
 
     def test_annotated_tag_is_peeled_and_exact_ref_checked(self) -> None:
         target = "alpha/v0.1.0"

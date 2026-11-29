@@ -15,9 +15,9 @@ Agent Skills is an open format, not a guarantee that every client implements the
 The bundled installer requires Python 3.10+ and uses only the standard library. Run it from the consuming project with an existing toolkit checkout or extracted archive. For offline use, skip the clone step and substitute the path to your local copy.
 
 ```bash
-git clone https://github.com/ih0r-d/engineering-agent-skills.git /tmp/engineering-agent-skills
-python3 /tmp/engineering-agent-skills/tooling/skills.py list
-python3 /tmp/engineering-agent-skills/tooling/skills.py install \
+git clone https://github.com/ih0r-d/skills.git /tmp/skills
+python3 /tmp/skills/tooling/skills.py list
+python3 /tmp/skills/tooling/skills.py install \
   --agent codex --target "$PWD" --skill review-code --mode copy --dry-run
 ```
 
@@ -31,9 +31,9 @@ Review the preview, then repeat the install without `--dry-run`. Use `--agent cl
 Use `--scope user` and omit `--target` for a user installation. Preview removal with `uninstall --dry-run`. The installer checks ownership and protects unmanaged or locally modified packages. To refresh a copied skill or change its mode, uninstall it and reinstall it using the same installer.
 
 ```bash
-python3 /tmp/engineering-agent-skills/tooling/skills.py install \
+python3 /tmp/skills/tooling/skills.py install \
   --agent codex --scope user --skill review-code --dry-run
-python3 /tmp/engineering-agent-skills/tooling/skills.py uninstall \
+python3 /tmp/skills/tooling/skills.py uninstall \
   --agent codex --target "$PWD" --skill review-code --dry-run
 ```
 
@@ -42,14 +42,16 @@ python3 /tmp/engineering-agent-skills/tooling/skills.py uninstall \
 From the consuming Git repository, add the source checkout and preview a relative-symlink installation.
 
 ```bash
-git submodule add https://github.com/ih0r-d/engineering-agent-skills.git .tooling/engineering-agent-skills
-python3 .tooling/engineering-agent-skills/tooling/skills.py install \
+git submodule add https://github.com/ih0r-d/skills.git .tooling/skills
+python3 .tooling/skills/tooling/skills.py install \
   --agent all --target "$PWD" --skill review-code,write-docs --dry-run
 ```
 
 After reviewing the preview, rerun the install without `--dry-run`. Keep the project and submodule together if relocating the checkout. Initialize the pinned revision in a fresh clone with `git submodule update --init --recursive`. Adding or updating a submodule edits Git metadata. The Python installer itself manages only skill directories.
 
 Use `tooling/skills.py` for new integrations. The `skills.py`, `install.sh`, `uninstall.sh`, and `validate.sh` entrypoints under `scripts/` and `.scripts/` continue to forward to the same CLI.
+
+Update an existing checkout's Git remote or submodule URL to `https://github.com/ih0r-d/skills.git` in place so installed relative symlinks still resolve. Existing copied packages are self-contained. GitHub redirects existing clone URLs after a rename. References to an action hosted in a renamed repository require the current repository name. [GitHub repository rename guidance](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
 
 ## Migrating to v2
 
