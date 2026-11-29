@@ -52,8 +52,8 @@ class InstallerTests(unittest.TestCase):
         home.mkdir()
         for script, example in examples:
             with self.subTest(example=example):
-                script = script.removeprefix("/tmp/engineering-agent-skills/")
-                script = script.removeprefix(".tooling/engineering-agent-skills/")
+                script = script.removeprefix("/tmp/skills/")
+                script = script.removeprefix(".tooling/skills/")
                 self.assertEqual("tooling/skills.py", script)
                 args = [part if part != "$PWD" else str(self.project) for part in shlex.split(example)]
                 if args[0] != "list":

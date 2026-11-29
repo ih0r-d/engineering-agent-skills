@@ -34,7 +34,7 @@ Task is the local developer interface. GitHub Actions provisions the pinned tool
 
 ## Extension points for releases
 
-This repository is the canonical source for skill packages, validation, versioning, and future release artifacts. The planned `engineering-agent-marketplace` repository will handle native installation and distribution of those artifacts. [Toolkit and skill versioning](versioning.md)
+This repository is the canonical source for skill packages, validation, versioning, and future release artifacts. Native installation and distribution are planned for [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace). [Toolkit and skill versioning](versioning.md)
 
 - Use the source revision and `catalog.json` to identify a toolkit release and the exact skill versions it includes. Individual versions belong to stable skill IDs, so category moves can preserve package identity.
 - Detect changes by comparing catalog membership and the complete skill package trees between revisions. Include additions, removals, moves, nested resources, and executable bit changes.

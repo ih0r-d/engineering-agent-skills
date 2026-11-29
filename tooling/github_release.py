@@ -47,6 +47,10 @@ class GitHub:
         except HTTPError as error:
             if error.code == 404 and missing_ok:
                 return None
+            if error.code in {301, 302, 303, 307, 308}:
+                raise SkillError(
+                    f"GitHub API redirected {self.repository}. Use the repository's current owner/name."
+                ) from error
             raise SkillError(f"GitHub API returned HTTP {error.code} for {path}") from error
         except (URLError, TimeoutError, ValueError) as error:
             raise SkillError(f"Could not read GitHub API response for {path}") from error

@@ -1,6 +1,6 @@
 # Engineering Agent Skills
 
-[![CI](https://img.shields.io/github/actions/workflow/status/ih0r-d/engineering-agent-skills/validate.yml?branch=main&label=CI)](https://github.com/ih0r-d/engineering-agent-skills/actions/workflows/validate.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/ih0r-d/skills/validate.yml?branch=main&label=CI)](https://github.com/ih0r-d/skills/actions/workflows/validate.yml)
 [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-57534e)](https://agentskills.io/specification)
 [![Made in Ukraine 🇺🇦](https://img.shields.io/badge/Made%20in-Ukraine-FFD700?labelColor=0057B7)](CONTRIBUTING.md#project-values)
 
@@ -50,7 +50,7 @@ flowchart LR
 
 ## Development and distribution
 
-This repository is the canonical source for skills, references, validation, versions, and portable ZIP artifacts. Native installation and distribution are planned for `engineering-agent-marketplace`. [Versioning](docs/versioning.md) · [Packaging](docs/packaging.md) · [Releases](docs/releases.md)
+This repository is the canonical source for skills, references, validation, versions, and portable ZIP artifacts. Native installation and distribution are planned for [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace). [Versioning](docs/versioning.md) · [Packaging](docs/packaging.md) · [Releases](docs/releases.md)
 
 With maintainer dependencies available, run `UV_OFFLINE=1 task ci` for offline validation and `task eval:check` for deterministic evaluation checks. Verify actual agent behavior in ordinary engineering work. [Contributing](CONTRIBUTING.md) · [Evaluation guide](evals/README.md)
 
