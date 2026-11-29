@@ -1,5 +1,8 @@
 version: '3'
 
+env:
+  UV_CACHE_DIR: '{{default (printf "%s/.cache/uv" .ROOT_DIR) .UV_CACHE_DIR}}'
+
 tasks:
   default:
     desc: List available tasks

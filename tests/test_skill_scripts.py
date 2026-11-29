@@ -76,9 +76,9 @@ class CommitMessageScriptTests(unittest.TestCase):
                 self.assertEqual("", result.stdout)
 
     def test_input_errors_return_usage_status(self) -> None:
-        missing = self.run_script()
+        missing = self.run_script(input_text="")
         self.assertEqual(2, missing.returncode)
-        self.assertIn("provide a commit message", missing.stderr)
+        self.assertIn("standard input is empty", missing.stderr)
         missing_file = self.run_script("/does/not/exist/commit.txt")
         self.assertEqual(2, missing_file.returncode)
         self.assertIn("cannot read", missing_file.stderr)
