@@ -304,6 +304,18 @@ class VersionCommandTests(unittest.TestCase):
         self.run_cli("check", "--toolkit-base", self.baseline, "--skill-base", f"alpha={self.baseline}")
         self.assertEqual("0.1.0", self.versions()[1]["beta"])
 
+    def test_retiring_category_changes_toolkit_identity_without_changing_retained_skills(self) -> None:
+        self.data["categories"].pop()
+        self.write_catalog()
+        shutil.rmtree(self.root / "skills/delivery")
+        refined = self.commit()
+        _, changes = self.diff()
+        self.assertEqual({"alpha": "unchanged", "beta": "unchanged", "gamma": "removed"},
+                         {skill: change["status"] for skill, change in changes.items()})
+        self.run_cli("check", "--rev", refined, "--skill-base", f"alpha={self.baseline}")
+        check = self.run_cli("check", "--rev", refined, "--toolkit-base", self.baseline, status=1)
+        self.assertIn("Toolkit catalog or package snapshot changed", check.stderr)
+
     def test_latest_skill_baseline_is_checked_alongside_older_toolkit_baseline(self) -> None:
         self.reference.write_bytes(b"Published alpha content")
         self.skill_entry("alpha")["version"] = "0.1.1"

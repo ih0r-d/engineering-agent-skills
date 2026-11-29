@@ -68,7 +68,7 @@ If the checkout was already upgraded and a retired symlink is now dangling, use 
 
 ## V2 migration map
 
-Use this map to replace the 35 pre-v2 identifiers. Former language skills contributed workflow-specific references to several destinations. The current category assignments are in the [catalog](../catalog.json).
+This historical map records the destinations of the 35 pre-v2 identifiers. Former language skills contributed workflow-specific references to several destinations. The [catalog](../catalog.json) lists the current public packages.
 
 | V2 destination | Pre-v2 source |
 | --- | --- |
@@ -93,9 +93,23 @@ Use this map to replace the 35 pre-v2 identifiers. Former language skills contri
 | `plan-work` | `implementation-planning`, `task-decomposition`. |
 | `write-docs` | `documentation-quality`. |
 | `handoff` | `engineering-handoff`. |
-| `author-skills` | `skill-authoring`. |
-| `evaluate-skills` | `skill-evaluation`. |
-| `manage-agent-context` | `context-engineering`, `prompt-engineering`, `token-optimization`. |
+| `author-skills` (retired) | `skill-authoring`. |
+| `evaluate-skills` (retired) | `skill-evaluation`. |
+| `manage-agent-context` (retired) | `context-engineering`, `prompt-engineering`, `token-optimization`. |
+
+## Retired AI Engineering packages
+
+`author-skills`, `evaluate-skills` and `manage-agent-context` are historical IDs. Installing or uninstalling `--all` affects the current catalog. Existing installations of retired packages stay in place until explicitly removed. Preview removal using the agent and scope of the original installation.
+
+```bash
+python3 /tmp/skills/tooling/skills.py uninstall \
+  --agent codex --target "$PWD" \
+  --skill author-skills,evaluate-skills,manage-agent-context --dry-run
+```
+
+The current installer accepts a matching relative link to the original packaged path, even when the link is dangling, or a copy with a valid digest-based ownership marker. Preserve local edits and unmanaged copies. For a legacy copy whose marker needs its source, use the original installer and source revision at the original checkout path. The previously tagged 24-skill candidate remains packageable from commit `81b7c5b72d93f9fc8c0b1875266228eaafb98aa1`.
+
+Toolkit maintenance guidance remains available in [Skill Authoring](skill-authoring.md) and the [evaluation guide](../evals/README.md). Use the public [handoff skill](../skills/engineering-productivity/handoff/SKILL.md) to transfer engineering context.
 
 ## Recovering from a partial operation
 

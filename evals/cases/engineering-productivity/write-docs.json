@@ -44,10 +44,10 @@
     "fixture": null,
     "prompt": "Update a consumer README quick start to match the actual CLI. No skill definition changes are requested.",
     "expected": [
-      "Use documentation verification rather than skill authoring."
+      "Verify the CLI and update only the consumer README. Leave the skill catalog and definitions unchanged."
     ],
     "avoid_skills": [
-      "author-skills"
+      "implement"
     ]
   }
 ]

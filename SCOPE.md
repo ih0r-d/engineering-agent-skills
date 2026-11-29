@@ -1,6 +1,6 @@
 # Engineering Agent Skills scope
 
-Engineering Agent Skills provides portable, technology-agnostic workflows for recurring engineering tasks. Every capability needs a demonstrated engineering use and belongs with the workflow that uses it. [Skill catalog](catalog.json)
+Engineering Agent Skills provides portable workflows for specification-driven software delivery and evidence-based maintenance. Every capability needs a demonstrated engineering use and belongs with the workflow that uses it. Toolkit authoring and evaluation are maintainer responsibilities. [Skill catalog](catalog.json) · [Authoring standard](docs/skill-authoring.md)
 
 | Addition | Where it belongs |
 | --- | --- |

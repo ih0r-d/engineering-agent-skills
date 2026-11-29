@@ -87,6 +87,22 @@ class PackagingTests(unittest.TestCase):
     def alpha_archive(self) -> Path:
         return self.output / "alpha-0.1.0.zip"
 
+    def test_retiring_category_preserves_archives_at_historical_revision(self) -> None:
+        self.run_cli("build", "combined", "--rev", self.baseline, "--all-skills")
+        historical = {p.name: p.read_bytes() for p in self.output.iterdir()}
+        catalog = json.loads(self.catalog.read_text(encoding="utf-8"))
+        catalog["categories"].pop()
+        self.catalog.write_text(json.dumps(catalog), encoding="utf-8")
+        shutil.rmtree(self.beta.parent)
+        refined = self.commit()
+        refined_output = self.workspace / "refined"
+        self.run_cli("build", "combined", "--rev", refined, "--all-skills", output=refined_output)
+        self.run_cli("verify", "--rev", refined, output=refined_output)
+        self.assertEqual({"alpha-0.1.0.zip", "engineering-agent-skills-0.1.0.zip"},
+                         {p.name for p in refined_output.glob("*.zip")})
+        self.run_cli("verify", "--rev", self.baseline)
+        self.assertEqual(historical, {p.name: p.read_bytes() for p in self.output.iterdir()})
+
     def replace_archive_and_rehash(self, data: bytes) -> None:
         self.alpha_archive().write_bytes(data)
         manifest = self.read_manifest()

@@ -1,6 +1,6 @@
 # Skill evaluations
 
-[cases](cases/) contains one JSON array per catalog skill at `cases/<category-id>/<skill-id>.json`, plus [unrelated.json](cases/unrelated.json) for requests with no primary skill. Each case records the prompt, expected skill, skills to avoid, optional fixture, and observable acceptance criteria. The 148 cases cover both expected activations and plausible near misses.
+[cases](cases/) contains one JSON array per public skill at `cases/<category-id>/<skill-id>.json`, plus [unrelated.json](cases/unrelated.json) for requests with no primary skill. Each case records the prompt, expected skill, skills to avoid, optional fixture, and observable acceptance criteria. Maintainers cover both positive activation and near misses that use similar terms for a different outcome.
 
 ## Offline validation
 
@@ -14,7 +14,7 @@ Use ordinary engineering work to verify behavior. Choose an actual task or a mat
 
 1. Identify the expected workflow, plausible near misses, and success criteria before starting. For routing questions, send the task prompt without naming the expected skill.
 2. In the session, check whether the agent selects the expected workflow, uses task-relevant evidence, and respects edit and verification boundaries. Record which skills or references were read only when observable. Skill installation provides evidence of availability.
-3. Verify the outcome independently. Run the appropriate project checks, inspect the diff and affected callers, and confirm read-only tasks left project files unchanged. Treat missing observations as `UNOBSERVED`.
+3. Verify the outcome independently against fixture ground truth or other evidence. Run the appropriate project checks, inspect the diff and affected callers, and confirm read-only tasks left project files and external state unchanged. Treat missing observations as `UNOBSERVED`.
 4. Record the skill revision, client and model, task scope, checks, and outcome in private notes. Use observed behavior and verified artifacts to support conclusions.
 
 | Case or engineering task | Expected workflow | Observed workflow and references | Scope and verification evidence | Result |
@@ -35,7 +35,7 @@ For an A/B comparison, use independently authenticated agent sessions under your
 - **A** uses the project without the toolkit.
 - **B** uses the project with the complete catalog installed. From the toolkit checkout, run `python3 -B tooling/skills.py install --agent codex --target /path/to/disposable-b --all --mode copy`. Use the installer option appropriate for the chosen client.
 - Check for unrelated skills, plugins, hooks, and inherited instructions in both sessions. Record any differences that make the comparison inconclusive.
-- Grade each outcome independently and record it in the table above. Treat a single pair as a smoke test.
+- Pin the fixture and skill revisions, distinguish discovery from explicit invocation, and change only the skill condition. Score task correctness and authorization before comparing any usage. Keep the rubric private, grade each outcome independently and repeat inconsistent observations before drawing conclusions. Treat a single pair as a smoke test. [Agent Skills evaluation guidance](https://agentskills.io/skill-creation/evaluating-skills)
 
 The Java and Python graders in [eval_pilot.py](../tooling/eval_pilot.py) accept an isolated command executor supplied by the caller. Run candidate code only in a disposable test environment without network or credentials. The automated checks use known fixture and test sources.
 
