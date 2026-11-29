@@ -50,7 +50,7 @@ flowchart LR
 
 ## Development and distribution
 
-This repository is the canonical source for skills, references, validation, versioning, and future release artifacts. Native installation and distribution are planned for the separate `engineering-agent-marketplace` repository. [Versioning policy](docs/versioning.md) · [Repository architecture](docs/architecture.md)
+This repository is the canonical source for skills, references, validation, versions, and portable ZIP artifacts. Native installation and distribution are planned for the separate `engineering-agent-marketplace` repository. [Versioning policy](docs/versioning.md) · [Packaging guide](docs/packaging.md)
 
 With maintainer dependencies available, run `UV_OFFLINE=1 task ci` for offline validation and `task eval:check` for deterministic evaluation checks. Verify actual agent behavior in ordinary engineering work. [Contributing](CONTRIBUTING.md) · [Evaluation guide](evals/README.md)
 

@@ -36,3 +36,5 @@ task docs:check
 `task docs:generate` updates the marked README catalog and inventory. `task docs:check` verifies the generated section and local Markdown links and anchors.
 
 `task validate:spec` uses the official validator pinned to an upstream commit and the checked-in dependency lock. The first setup needs GitHub and PyPI access or locally available locked dependencies. With the maintainer tools and dependencies available, `UV_OFFLINE=1 task ci` runs the complete suite offline. Hosted CI runs installer regressions on Linux and macOS and verifies analyzer downloads by checksum. [Validator configuration](tooling/spec/pyproject.toml) · [CI workflow](.github/workflows/validate.yml)
+
+The Taskfile is the local interface for checks and explicit packaging commands. GitHub Actions runs the shared checks and offline tests directly, including the packaging regression suite. Use `task package:*` to build or verify a particular committed revision locally. [Packaging guide](docs/packaging.md)
