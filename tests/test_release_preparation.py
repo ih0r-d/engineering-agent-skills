@@ -340,18 +340,41 @@ class PreparationTests(unittest.TestCase):
 
     def test_preview_cli_does_not_mutate_and_api_errors_remain_fail_closed(self):
         args = ["release_prepare.py", "preview", "--initial"]
-        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "example/skills"}, clear=False):
+        with patch.dict(os.environ, {"GITHUB_REPOSITORY": "example/skills"}, clear=True):
             with patch.object(sys, "argv", args), patch.object(release_prepare, "GitHub", return_value=self.remote):
                 with contextlib.redirect_stdout(io.StringIO()) as stdout:
-                    self.assertEqual(0, release_prepare.main())
+                    with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                        result = release_prepare.main()
+                    self.assertEqual(0, result, stderr.getvalue())
                 self.assertIn("v0.1.0", stdout.getvalue())
                 error = release.GitHubError("GitHub API returned HTTP 403 for GET /releases", status=403)
                 with patch.object(self.remote, "releases", side_effect=error):
                     with contextlib.redirect_stderr(io.StringIO()) as stderr:
-                        self.assertEqual(2, release_prepare.main())
+                        result = release_prepare.main()
+                    self.assertEqual(2, result, stderr.getvalue())
                     self.assertIn("HTTP 403", stderr.getvalue())
                     self.assertNotIn(self.remote.token, stderr.getvalue())
         self.assertEqual("", self.git("status", "--porcelain"))
+        self.assertEqual([], self.remote.writes)
+        self.assertEqual([], self.remote.events)
+
+    def test_preview_cli_isolated_from_inherited_github_actions_metadata(self):
+        args = ["release_prepare.py", "preview", "--initial"]
+        ci_metadata = {
+            "GITHUB_ACTIONS": "true",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_SHA": "0" * 40,
+        }
+        with patch.dict(os.environ, ci_metadata, clear=False):
+            self.assertEqual(ci_metadata["GITHUB_SHA"], os.environ["GITHUB_SHA"])
+            with patch.dict(os.environ, {"GITHUB_REPOSITORY": "example/skills"}, clear=True):
+                with patch.object(sys, "argv", args), patch.object(release_prepare, "GitHub", return_value=self.remote):
+                    with contextlib.redirect_stdout(io.StringIO()) as stdout:
+                        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+                            result = release_prepare.main()
+                    self.assertEqual(0, result, stderr.getvalue())
+                    self.assertIn("v0.1.0", stdout.getvalue())
         self.assertEqual([], self.remote.writes)
         self.assertEqual([], self.remote.events)
 
