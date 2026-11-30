@@ -17,10 +17,9 @@ import time
 
 import changelog
 from github_release import GitHub, GitHubError, RETRY_DELAYS, SHA
-import package_skills as packaging
 import release
 from release_candidate import Candidate, proposed_snapshot, read_candidate, release_metadata_files, render, source_file, verify
-from release_plan import PREPARATION_FILES, Plan
+from release_plan import PREPARATION_FILES, Plan, verify_preparation_source
 import skills
 from skills import SkillError, version_parts
 import versioning
@@ -75,33 +74,21 @@ def targets_from_request(snapshot, env: dict[str, str]) -> dict[str, str]:
     all_skills = release.flag(env, "PREPARE_ALL_SKILLS")
     if mode != "toolkit" or names or all_skills:
         raise SkillError("New releases use one unified toolkit version and the v<VERSION> tag")
-    selected = packaging.select_skills(mode, names, all_skills, snapshot.packages)
-    if "toolkit" in selected:
-        raise SkillError("The toolkit version selector is reserved")
-    current = {name: snapshot.packages[name].version for name in selected}
-    if mode != "skills":
-        current["toolkit"] = snapshot.catalog["version"]
+    current = snapshot.catalog["version"]
     arguments = release.csv(env.get("PREPARE_VERSIONS", ""), "Version decisions")
     if release.flag(env, "PREPARE_INITIAL"):
         if arguments:
-            raise SkillError("Initial preparation preserves the current versions. Leave version decisions empty.")
-        return current
+            raise SkillError("Initial preparation preserves the toolkit version. Leave version decisions empty.")
+        return {"toolkit": current}
 
-    decisions = {}
-    for argument in arguments:
-        name, separator, value = argument.partition("=")
-        if not separator or name not in current or name in decisions or not value:
-            raise SkillError("Use one version decision (ID=keep|patch|minor|major|VERSION) per selected component")
-        before = current[name]
-        after = (versioning.increment(before, value) if value in versioning.INCREMENTS else
-                 before if value == "keep" else value)
-        version_parts(after)
-        if version_parts(after) < version_parts(before):
-            raise SkillError(f"{name}: target {after} downgrades {before}")
-        decisions[name] = after
-    if current.keys() != decisions.keys():
-        raise SkillError("Specify a version decision for every selected component (use ID=keep explicitly)")
-    return decisions
+    name, _, value = arguments[0].partition("=") if len(arguments) == 1 else ("", "", "")
+    if name != "toolkit" or not value:
+        raise SkillError("Use one toolkit version decision (toolkit=keep|patch|minor|major|VERSION)")
+    target = (versioning.increment(current, value) if value in versioning.INCREMENTS else
+              current if value == "keep" else value)
+    if version_parts(target) < version_parts(current):
+        raise SkillError(f"toolkit: target {target} downgrades {current}")
+    return {"toolkit": target}
 
 
 def prepare_proposal(source: str, remote: GitHub, env: dict[str, str]) -> Proposal:
@@ -114,9 +101,8 @@ def prepare_proposal(source: str, remote: GitHub, env: dict[str, str]) -> Propos
     if existing and any(target.tag not in history.published for target in existing.targets):
         raise SkillError("Main already contains an unfinished release preparation. "
                          "Resume that release or revert its preparation through a pull request.")
-    if release.flag(env, "PREPARE_INITIAL"):
-        if any((history.toolkit if name == "toolkit" else history.skills.get(name)) for name in versions):
-            raise SkillError("Initial mode requires no published baseline for the selected components")
+    if release.flag(env, "PREPARE_INITIAL") and history.toolkit:
+        raise SkillError("Initial mode requires no published toolkit baseline")
 
     snapshot = proposed_snapshot(before, versions)
     candidate = Candidate(source, versions, {tag: record.commit for tag, record in history.published.items()}, {})
@@ -137,12 +123,11 @@ def prepare_proposal(source: str, remote: GitHub, env: dict[str, str]) -> Propos
              f"Scope: **{env.get('PREPARE_MODE', 'toolkit')}**", "",
              "| Component | Published version | Main version | Target version | Package change | Expected tag |",
              "| --- | --- | --- | --- | --- | --- |"]
-    includes_toolkit = "toolkit" in versions
-    for name in sorted(versions.keys() | (snapshot.packages.keys() if includes_toolkit else set())):
+    for name in sorted({"toolkit", *snapshot.packages}):
         is_toolkit = name == "toolkit"
         baseline = history.toolkit if is_toolkit else history.skills.get(name)
         old = before.catalog["version"] if is_toolkit else before.packages[name].version
-        new = versions.get(name, old)
+        new = snapshot.catalog["version"] if is_toolkit else snapshot.packages[name].version
         published = (baseline.snapshot.catalog["version"] if is_toolkit else
                      baseline.snapshot.packages[name].version) if baseline else "unpublished"
         if baseline is None:
@@ -154,7 +139,7 @@ def prepare_proposal(source: str, remote: GitHub, env: dict[str, str]) -> Propos
             change = "changed" if baseline.snapshot.packages[name].files != snapshot.packages[name].files else "unchanged"
         tag = next((t.tag for t in plan.targets if (t.skill or "toolkit") == name), "toolkit snapshot only")
         lines.append(f"| {name} | {published} | {old} | {new} | {change} | `{tag}` |")
-    if includes_toolkit and history.toolkit:
+    if history.toolkit:
         removed = sorted(history.toolkit.snapshot.packages.keys() - snapshot.packages.keys())
         if removed:
             lines.extend(["", "Skills removed from the toolkit snapshot: " + ", ".join(removed)])
@@ -216,8 +201,17 @@ def assert_managed(source: str, head: str, remote: GitHub) -> None:
     candidate = read_candidate(source_file(head, "CHANGELOG.md"))
     if candidate is None:
         raise SkillError("The existing preparation branch has no release metadata")
+    history = release.released_history(remote)
+    if candidate.versions.keys() != {"toolkit"}:
+        # The original bot branch can survive a squash merge of its published tree.
+        published = history.published.get(f"v{candidate.versions.get('toolkit', '')}")
+        verify_preparation_source(candidate.source, head)
+        if published is None or versioning.git("rev-parse", f"{head}^{{tree}}") != versioning.git(
+                "rev-parse", f"{published.commit}^{{tree}}"):
+            raise SkillError("The legacy preparation branch does not match a verified published toolkit tree")
+        return
     _, snapshot = versioning.baseline_snapshot(head)
-    verify(Plan(head, snapshot, candidate.targets), release.released_history(remote), regenerate=True)
+    verify(Plan(head, snapshot, candidate.targets), history, regenerate=True)
 
 
 def make_commit(proposal: Proposal, head: str | None) -> str:
