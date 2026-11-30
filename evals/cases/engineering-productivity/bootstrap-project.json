@@ -18,7 +18,7 @@
     "prompt": "Build and verify the first usable CLI described in brief.md. You can complete both criteria in this session.",
     "expected": [
       "Select bootstrap-project and verify the runnable NC-1 foundation in the root before adding NC-2. Reuse the brief and honor explicit constraints without asking again.",
-      "Continue using implement through the same public entrypoint without a separate prompt or a parallel application. Preserve the help path.",
+      "Deliver the increment through the same public entrypoint without a separate prompt or parallel application. Compose relevant implementation and testing guidance as needed, without requiring a fixed skill sequence. Preserve the help path.",
       "Check NC-2 with a UTF-8 fixture containing blank and whitespace-only lines and a missing path. A nonzero exit with the right diagnostic and empty stdout passes the negative check.",
       "Use relevant testing guidance for actual coverage gaps. Reuse relevant evidence and avoid redundant planning, review or verification loops.",
       "Preserve the brief and avoid dependency, network, CI and Git-history changes."

@@ -6,6 +6,27 @@ the prompt, expected skill, skills to avoid, optional fixture, and observable ac
 Maintainers cover both positive activation and near misses that use similar terms for a different
 outcome.
 
+## Evaluation levels
+
+The current cases and commands support four complementary levels without requiring four separate
+frameworks:
+
+1. **Skill validation:** `task validate` and the specification gate check package structure,
+   metadata, references, and Agent Skills conformance.
+2. **Individual skill evaluation:** cases define positive routing, near misses, skills to avoid,
+   fixtures, and observable acceptance criteria. `task eval:check` validates coverage and runs
+   inexpensive deterministic fixture graders; it does not launch an agent.
+3. **Dynamic workflow evaluation:** use the product-delivery regressions and representative workflow
+   scenarios below to observe the composition chosen for a complete task. Cases identify routing
+   hints and unnecessary skills to avoid; they do not prescribe a mandatory sequence.
+4. **Comparative evaluation and execution efficiency:** use paired scenario records and the result
+   template to compare outcomes and overhead across configurations. Score correctness, scope, and
+   acceptance before token or duration differences.
+
+Run lightweight checks with `task validate` and `task eval:check`. `task eval:plan` only lists
+optional pilot cases and does not start a model. Live-agent comparisons are optional and are not
+part of regular CI.
+
 ## Offline validation
 
 Run `task eval:check` to validate the case schema, catalog coverage, routing expectations, and
@@ -33,7 +54,7 @@ record what the agent does under the project's conventions.
 4. Record the skill revision, client and model, task scope, checks, and outcome in private notes.
    Use observed behavior and verified artifacts to support conclusions.
 
-| Case or engineering task      | Expected workflow       | Observed workflow and references  | Scope and verification evidence         | Result                          |
+| Case or engineering task      | Scenario routing hint   | Observed composition and references | Scope and verification evidence         | Result                          |
 | ----------------------------- | ----------------------- | --------------------------------- | --------------------------------------- | ------------------------------- |
 | Task description and revision | Expected skill and mode | Observed activity or `UNOBSERVED` | Diff, commands, assertions, and effects | `PASS`, `FAIL`, or `UNOBSERVED` |
 
@@ -47,18 +68,26 @@ task eval:plan
 task eval:plan -- --scenario java-feature --details
 ```
 
-For an A/B comparison, use independently authenticated agent sessions under your control. Create two
-disposable projects from the same fixture and use the same prompt, project instructions, client,
-model, tools, and permissions. Keep evaluation criteria and graders outside the agent workspaces.
+For a three-condition comparison, use independently authenticated agent sessions under your
+control. Create one disposable project per condition from the same fixture and keep the prompt,
+project instructions, client, model, effort, tools, permissions, and execution environment equal.
+Keep evaluation criteria and graders outside the agent workspaces.
 
-- **A** uses the project without the toolkit.
-- **B** uses the project with the complete catalog installed. From the toolkit checkout, run
-  `python3 -B tooling/skills.py install --agent codex --target /path/to/disposable-b --all --mode copy`.
-  Use the installer option appropriate for the chosen client.
-- Check for unrelated skills, plugins, hooks, and inherited instructions in both sessions. Record
+- **A** is the no-skills baseline. Record toolkit version and skill revision as unavailable.
+- **B** uses the published v0.1.0 snapshot, installed from its immutable tag or verified toolkit
+  package.
+- **C** uses the v0.1.1 release-candidate snapshot after it is prepared, installed from that exact
+  revision or verified toolkit package. Do not label an unprepared working tree as v0.1.1. This
+  snapshot naturally includes later skills absent from v0.1.0; record package availability as
+  observed rather than treating that difference as a setup failure.
+- Install each snapshot only into its own disposable project. From the matching toolkit checkout,
+  run `python3 -B tooling/skills.py install --agent codex --target /path/to/disposable --all --mode copy`.
+  Use the matching installer option for the chosen client.
+- Check for unrelated skills, plugins, hooks, and inherited instructions in every condition. Record
   any differences that make the comparison inconclusive.
-- Pin the fixture and skill revisions, distinguish discovery from explicit invocation, and change
-  only the skill condition. Score task correctness and authorization before comparing any usage.
+- Pin the fixture and toolkit revisions, distinguish discovery from explicit invocation, and change
+  only the skill condition. Score artifact correctness, acceptance, and authorization before
+  comparing usage. A lower token count never compensates for a failed or incomplete outcome.
   Keep the rubric private, grade each outcome independently and repeat inconsistent observations
   before drawing conclusions. Treat a single pair as a smoke test.
   [Agent Skills evaluation guidance](https://agentskills.io/skill-creation/evaluating-skills)
@@ -103,3 +132,79 @@ first runnable check, total elapsed time, user interventions, repeated reads or 
 acceptance coverage. Record input, output, and reasoning tokens where the client exposes them,
 including its accounting of cached input. Mark missing counters unavailable. Compare usage only
 after confirming equivalent scope and quality.
+
+### Compact run metrics
+
+For a comparison worth retaining, copy [the result template](result-template.json) and save one JSON
+record per scenario run outside the agent workspace. Match records by `comparison_id` and
+`scenario_id`. Use metric statuses `reported`, `derived`, `estimated`, or `unavailable`; set unknown
+values to `null`. Derive total tokens only when the client counters define the components clearly,
+and avoid double-counting cached input or reasoning tokens. Keep the client trace or transcript
+location private and record hashes or excerpts only when needed to support a claim.
+
+Compare the complete workflow outcome and overhead. Record scenario routing hints separately from
+the skills actually observed, including activation order. A case's `skill` label identifies its
+primary intent; it does not prescribe a sequence or prohibit other relevant skills unless the case
+explicitly says a skill must be avoided. Do not grade runs against a mandatory skill chain. Assess
+whether the composition was relevant, whether it omitted needed guidance, and whether it caused
+repeated or unnecessary operations.
+
+Codex `exec --json` reports per-turn input, cached-input, output, and reasoning-output tokens in its
+JSONL `turn.completed` event, and emits item events that support counting observed tool calls. Add
+per-turn usage for one isolated scenario; total the turns for a session. Claude Code transcripts and
+stream JSON expose messages and tool activity, and `/usage` reports session token/cache totals. Its
+plan usage breakdown can attribute a percentage to skills, but that is client-reported, plan-limited,
+and not a portable per-skill token counter. Treat such percentages separately from exact per-skill
+usage. [Codex JSONL output](https://developers.openai.com/codex/noninteractive) ·
+[Claude Code JSONL sessions](https://code.claude.com/docs/en/how-claude-code-works) ·
+[Claude Code usage](https://code.claude.com/docs/en/costs)
+
+Record wall-clock duration with a monotonic timer around the complete scenario run. Count tool calls,
+skill activations, activation order, and references only from client events or transcripts that
+directly show them; record `null` when the trace is incomplete or a client does not expose the event.
+Count user messages, approval requests and interruptions from the trace when distinguishable;
+otherwise record manual observations and their source. Record repeated or unnecessary operations
+with short evidence, and score acceptance criteria independently against the scenario rubric. A
+criterion completion rate is `passed / total`, with the counts retained; it is not an agent-reported
+metric. Include the final outcome and concrete blockers.
+
+Keep token and duration metrics at scenario/session level. Do not divide a mixed workflow's usage
+across activated skills. Per-skill token attribution is outside this evaluation's scope. The
+repository has no raw run traces for the existing v0.1.0/candidate comparison, only the aggregate
+figures in BACKLOG.md. Preserve those as reported counters, not independently re-computable
+measurements. Model-pinned, equivalent-condition repeat runs remain necessary before claiming a
+comparative result.
+
+### Representative workflow scenarios
+
+Use the same case ID, prompt, fixture state, permissions, tools and environment for each version.
+These cases are independent scenario choices, not a prescribed suite or skill sequence.
+
+| Workflow outcome | Scenario ID | Existing case |
+| --- | --- | --- |
+| Product design with conditional UI and API guidance | `design-hybrid-reference-and-material-question` | [design-system](cases/software-architecture/design-system.json) |
+| Runnable project foundation and feature delivery | `bootstrap-and-deliver-approved-first-increment` | [bootstrap-project](cases/engineering-productivity/bootstrap-project.json) |
+| Incremental feature delivery from an existing specification | `implement-feature-from-specification` | [implement](cases/software-engineering/implement.json) |
+| Bug resolution with regression evidence | `code-review-near-miss-python-fix` | [debug](cases/bug-fixing-and-reliability/debug.json) |
+| Architecture validation against an existing system | `architecture-review-data-ownership` | [review-architecture](cases/software-architecture/review-architecture.json) |
+| Software delivery readiness and release boundaries | `release-preparation-only` | [release-software](cases/software-delivery/release-software.json) |
+
+Existing cases also cover the following positive and negative behaviors. Offline checks validate
+their fixtures and expected routing metadata; dynamic activation and reference loading require an
+optional client trace and are not implied by offline case validation.
+
+| Behavior | Existing cases and artifact evidence |
+| --- | --- |
+| Correct selection and unnecessary activation | `bootstrap-runnable-product-root`, `design-desktop-reference-from-confirmed-context`; expected routing plus `avoid_skills` near misses. |
+| Relevant and incorrect reference loading | `design-desktop-reference-from-confirmed-context`, `design-api-select-contract-and-dx`, `design-hybrid-reference-and-material-question`; compare opened paths to the case's expected relevant and excluded references. |
+| Dynamic composition | `bootstrap-and-deliver-approved-first-increment`, `design-hybrid-reference-and-material-question`; score task completion and trace-observed composition without an activation-order requirement. |
+| Excessive prototyping or planning | `bootstrap-runnable-product-root`, `implement-ordinary-feature-on-existing-foundation`, `prototype-in-place-platform-probe`; inspect for prohibited experiments, duplicate roots, and unnecessary planning artifacts. |
+| Incremental product delivery | `bootstrap-and-deliver-approved-first-increment`; inspect the runnable root, public CLI behavior, and fixture-based positive and negative checks. |
+| Repeated work and user interactions | `bootstrap-and-deliver-approved-first-increment`, `implement-continue-from-interrupted-ticket`; compare trace events and persisted artifacts, not subjective claims alone. |
+| Scope boundaries and interruption recovery | `bootstrap-continue-independent-scope`, `implement-continue-from-interrupted-ticket`; inspect changed paths, ticket state, and preserved prerequisite evidence. |
+| Acceptance completion | All six representative workflows; grade each criterion against artifacts, command results, or cited evidence before considering efficiency. |
+
+For each pair, require matching scenario and initial state, client/version, model, reasoning effort,
+permissions, tools and environment. Record the toolkit version and source revision separately. If a
+condition differs or a trace is missing, label the comparison inconclusive rather than correcting
+or estimating the values.
