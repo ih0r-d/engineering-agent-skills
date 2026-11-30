@@ -349,6 +349,8 @@ def main() -> int:
         repository = env.get("GITHUB_REPOSITORY") or changelog.github_repository()
         remote = GitHub(repository, env.get("GH_TOKEN", ""))
         source = select_source(remote, resolve_source(args.rev) if args.rev else env.get("GITHUB_SHA"))
+        if args.command == "apply":
+            remote.require_source_ci(source)
         for key, value in {"MODE": "toolkit", "SKILLS": "", "ALL_SKILLS": "false",
                            "INITIAL": "false", "VERSIONS": f"toolkit={args.increment}"}.items():
             env.setdefault(f"PREPARE_{key}", value)

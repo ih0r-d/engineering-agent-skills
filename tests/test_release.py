@@ -451,6 +451,46 @@ class GitHubProtocolTests(unittest.TestCase):
     def setUp(self) -> None:
         self.remote = github_release.GitHub("example/project", "mock-token")
 
+    def test_source_ci_requires_exact_main_push_and_all_required_jobs(self) -> None:
+        commit = "a" * 40
+        run = {"id": 42, "head_sha": commit, "head_branch": "main", "event": "push",
+               "run_number": 8, "run_attempt": 2, "status": "completed", "conclusion": "success"}
+        jobs = [
+            {"id": number, "run_id": 42, "head_sha": commit, "name": name,
+             "status": "completed", "conclusion": "success"}
+            for number, name in enumerate(("validate (ubuntu-latest, 3.10)",
+                                          "validate (macos-latest, 3.13)", "static-checks"), start=1)
+        ]
+
+        def check(runs, checks):
+            return patch.object(self.remote, "request", side_effect=[
+                {"total_count": len(runs), "workflow_runs": runs},
+                {"total_count": len(checks), "jobs": checks},
+            ])
+
+        with check([run], jobs) as request:
+            self.remote.require_source_ci(commit)
+        self.assertEqual(
+            [f"/actions/workflows/validate.yml/runs?branch=main&event=push&head_sha={commit}&per_page=100",
+             "/actions/runs/42/attempts/2/jobs?per_page=100"],
+            [entry.args[0] for entry in request.call_args_list],
+        )
+        for runs in ([], [run | {"head_sha": "b" * 40}], [run | {"event": "pull_request"}],
+                     [run | {"head_branch": "feature"}], [run | {"status": "in_progress"}],
+                     [run, run | {"id": 43, "run_number": 9, "conclusion": "failure"}]):
+            with self.subTest(runs=runs), check(runs, jobs) as request:
+                with self.assertRaisesRegex(skills.SkillError, "Validate skills"):
+                    self.remote.require_source_ci(commit)
+                request.assert_called_once()
+        for checks in (jobs[:1] + jobs[2:], [jobs[0], jobs[1] | {"conclusion": "skipped"}, jobs[2]],
+                       [jobs[0], jobs[1] | {"head_sha": "b" * 40}, jobs[2]]):
+            with self.subTest(checks=checks), check([run], checks):
+                with self.assertRaisesRegex(skills.SkillError, "macos-latest"):
+                    self.remote.require_source_ci(commit)
+        with patch.object(self.remote, "request", return_value={"total_count": 2, "workflow_runs": [run]}):
+            with self.assertRaisesRegex(skills.SkillError, "Incomplete GitHub Actions listing"):
+                self.remote.require_source_ci(commit)
+
     def test_pagination_and_incomplete_pages(self) -> None:
         records = [{"id": number} for number in range(100)]
         with patch.object(self.remote, "request", side_effect=[records, [{"id": 100}]]):

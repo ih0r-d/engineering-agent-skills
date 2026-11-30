@@ -15,6 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from skills import SkillError
 
 SHA = re.compile(r"[0-9a-f]{40}")
+REQUIRED_CI_JOBS = {"validate (ubuntu-latest, 3.10)", "validate (macos-latest, 3.13)", "static-checks"}
 RETRY_DELAYS = (0.5, 1, 2)
 TRANSIENT = {408, 429, 500, 502, 503, 504}
 
@@ -129,6 +130,40 @@ class GitHub:
             rule.get("type") == "required_reviewers" and rule.get("reviewers")
             for rule in environment.get("protection_rules", [])
         ))
+
+    def require_source_ci(self, commit: str) -> None:
+        if not SHA.fullmatch(commit):
+            raise SkillError("Source CI requires a full commit SHA")
+        listing = self.request(
+            f"/actions/workflows/validate.yml/runs?branch=main&event=push&head_sha={commit}&per_page=100"
+        )
+        runs = self.complete_actions_listing(listing, "workflow_runs")
+        if not runs or any(
+            run.get("head_sha") != commit or run.get("head_branch") != "main" or run.get("event") != "push"
+            or type(run.get("run_number")) is not int for run in runs
+        ):
+            raise SkillError(f"No verified Validate skills push run on main for {commit}")
+        run = max(runs, key=lambda item: item["run_number"])
+        if (run.get("status") != "completed" or run.get("conclusion") != "success"
+                or type(run.get("run_attempt")) is not int or run["run_attempt"] < 1):
+            raise SkillError(f"Validate skills must pass on main for {commit}")
+        jobs = self.complete_actions_listing(self.request(
+            f"/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"
+        ), "jobs")
+        for name in sorted(REQUIRED_CI_JOBS):
+            matches = [job for job in jobs if job.get("name") == name]
+            if len(matches) != 1 or any(matches[0].get(key) != value for key, value in {
+                "run_id": run["id"], "head_sha": commit, "status": "completed", "conclusion": "success",
+            }.items()):
+                raise SkillError(f"Required CI job {name!r} must pass for {commit}. Rerun all CI jobs if needed.")
+
+    @staticmethod
+    def complete_actions_listing(response: Any, key: str) -> list[dict]:
+        records = response.get(key) if isinstance(response, dict) else None
+        if (not isinstance(records, list) or response.get("total_count") != len(records)
+                or any(not isinstance(item, dict) or type(item.get("id")) is not int for item in records)):
+            raise SkillError(f"Incomplete GitHub Actions listing for {key}")
+        return records
 
     def tag_commit(self, tag: str, *, annotated: bool = False) -> str | None:
         ref = self.request(f"/git/ref/tags/{quote(tag, safe='/')}", missing_ok=True)
