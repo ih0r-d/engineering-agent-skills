@@ -37,7 +37,7 @@ approved scope and reuse applicable decisions and checks when resuming an interr
 
 <!-- BEGIN GENERATED SKILL CATALOG -->
 
-**Development version:** `0.1.0`
+**Development version:** `0.1.1`
 
 **Inventory:** 23 skills · 6 categories · 79 references · 8 assets · 1 script · 159 evaluation cases.
 
