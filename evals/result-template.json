@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "comparison_id": "replace-with-paired-comparison-id",
+  "comparison_condition": "no-skills | v0.1.0 | v0.1.1",
+  "scenario_id": "replace-with-case-id",
+  "skill_revision": null,
+  "toolkit_version": null,
+  "client": {
+    "name": "replace-with-client",
+    "version": null,
+    "model": null,
+    "reasoning_effort": null
+  },
+  "conditions": {
+    "prompt_sha256": null,
+    "initial_state_sha256": null,
+    "fixture_revision": null,
+    "permissions": null,
+    "tools": null,
+    "environment": null
+  },
+  "skill_composition": {
+    "expected_routing_hints": [],
+    "observed_activations": null,
+    "activation_order_observed": null,
+    "evidence_source": null
+  },
+  "metrics": {
+    "scope": "scenario-session",
+    "duration_ms": {
+      "value": null,
+      "status": "unavailable"
+    },
+    "tokens": {
+      "input": null,
+      "cached_input": null,
+      "output": null,
+      "reasoning": null,
+      "total": null,
+      "source": null,
+      "status": "unavailable"
+    },
+    "tool_calls": {
+      "value": null,
+      "status": "unavailable"
+    },
+    "skill_activations": {
+      "items": null,
+      "status": "unavailable"
+    },
+    "references_loaded": {
+      "items": null,
+      "status": "unavailable"
+    },
+    "user_messages": {
+      "value": null,
+      "status": "unavailable"
+    },
+    "interruptions": {
+      "value": null,
+      "status": "unavailable"
+    },
+    "approval_requests": {
+      "value": null,
+      "status": "unavailable"
+    },
+    "repeated_or_unnecessary_operations": {
+      "items": null,
+      "status": "unavailable"
+    },
+    "acceptance": {
+      "passed": null,
+      "total": null,
+      "completion_rate": null,
+      "status": "unavailable",
+      "artifact_evidence": null
+    },
+    "final_outcome": null,
+    "blockers": null
+  },
+  "evidence": {
+    "trace_available": false,
+    "trace_location": null,
+    "notes": null
+  }
+}
