@@ -3,12 +3,6 @@ name: Validate skills
 on:
   push:
   pull_request:
-  workflow_call:
-    inputs:
-      revision:
-        description: Full source commit to validate
-        required: true
-        type: string
 
 permissions: { }
 
@@ -33,7 +27,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.revision || github.sha }}
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -53,7 +46,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ inputs.revision || github.sha }}
           fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -96,12 +88,11 @@ jobs:
 
       - name: Scan selected source history for secrets
         env:
-          SCANNER_REVISION: ${{ github.sha }}
-          SOURCE_REVISION: ${{ inputs.revision || github.sha }}
+          SOURCE_REVISION: ${{ github.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$SOURCE_REVISION"
           export PATH="$RUNNER_TEMP/quality-bin:$PATH"
-          git show "$SCANNER_REVISION:tooling/scan_secrets.sh" | bash -s -- "$SOURCE_REVISION"
+          bash tooling/scan_secrets.sh "$SOURCE_REVISION"
 
       - name: Check shell wrappers and GitHub Actions
         run: PATH="$RUNNER_TEMP/quality-bin:$PATH" bash tooling/check.sh quality

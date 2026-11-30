@@ -6,8 +6,8 @@ personal access token or GitHub CLI.
 
 ## Prepare and merge
 
-From protected `main`, run **Prepare release pull request**. It validates the selected main
-revision, derives the next patch version, updates the unified catalog, generated README catalog, and
+From protected `main`, run **Prepare release pull request** after push CI passes on the dispatch
+commit. It verifies those CI results, derives the next patch version, updates the unified catalog, generated README catalog, and
 toolkit CHANGELOG, then opens or updates one preparation pull request. Review the release notes and
 required checks, then merge the pull request through the normal protected branch process. For a
 minor or major release, edit the unified version in the reviewed preparation change and keep the
@@ -16,10 +16,18 @@ CHANGELOG heading consistent.
 ## Publish and approve
 
 After merge, run **Publish verified release** from protected `main`, selecting the merged source
-revision. The workflow validates that source on the existing Linux, macOS, and static CI gates;
-builds a reproducible toolkit archive and checksums; and verifies the bundle before the protected
+revision after its push CI passes. The workflow verifies those CI results, builds a reproducible
+toolkit archive and checksums, and verifies the bundle before the protected
 `release-publication` environment gate. Reviewers approve that environment only after reviewing the
 run summary and generated release notes.
+
+Regular pull request and push CI run the Linux, macOS, and static jobs. Both release workflows run
+only on Ubuntu and consult GitHub Actions for the latest `validate.yml` push run on `main` for the
+exact source SHA. That run and all three required jobs in its latest attempt must succeed. Wait for
+pending CI or resolve failures before retrying. If a partial rerun lacks evidence for any required
+job, rerun all jobs in the source CI run. PR check results can refer to a different commit.
+[GitHub workflow runs](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-workflow) ·
+[GitHub workflow jobs](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt)
 
 After approval, the workflow creates the annotated `v<VERSION>` tag automatically and publishes the
 release assets. It checks an existing tag before creation. Retries accept only the same tag target;

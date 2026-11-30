@@ -451,6 +451,7 @@ def main() -> int:
             if env.get("GITHUB_ACTIONS") == "true":
                 remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
                 verify_release_source(plan, remote)
+                remote.require_source_ci(plan.commit)
             print(plan.commit)
         elif args.command == "verify":
             bundle_files(plan, args.bundle)
