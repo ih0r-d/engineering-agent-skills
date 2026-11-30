@@ -2,7 +2,6 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ih0r-d/skills/validate.yml?branch=main&label=CI)](https://github.com/ih0r-d/skills/actions/workflows/validate.yml)
 [![Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-57534e)](https://agentskills.io/specification)
-[![Made in Ukraine 🇺🇦](https://img.shields.io/badge/Made%20in-Ukraine-FFD700?labelColor=0057B7)](CONTRIBUTING.md#project-values)
 
 Engineering workflows for specification-driven software delivery and evidence-based maintenance. Use
 each skill independently for requirements, technical decisions, implementation, verification,
