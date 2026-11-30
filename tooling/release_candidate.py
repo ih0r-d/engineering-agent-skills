@@ -9,12 +9,11 @@ import re
 
 import changelog
 import generate_readme
-import skills
 import versioning
 from release_plan import Plan, PREPARATION_HEADER, Target, preparation_metadata, target_from_tag, verify_preparation_source
 from skills import SkillError, version_parts
 
-EMPTY = "No Conventional Commits in the relevant history."
+EMPTY = "No user-facing changes in this release."
 HEADING = re.compile(r"^## (\S+)$", re.MULTILINE)
 
 
@@ -66,11 +65,13 @@ def read_candidate(text: str) -> Candidate | None:
         candidate = Candidate(**data, changes={})
         blocks = sections(text)
         expected = {target.tag for target in candidate.targets}
-        if set(blocks) != expected | candidate.baselines.keys() or expected & candidate.baselines.keys():
+        allowed = expected | candidate.baselines.keys()
+        required = expected | {tag for tag in candidate.baselines if target_from_tag(tag).skill is None}
+        if not required <= blocks.keys() or not blocks.keys() <= allowed or expected & candidate.baselines.keys():
             raise ValueError("changelog entries do not match preparation metadata")
         for target in candidate.targets:
-            status, separator, changes = blocks[target.tag].partition("\n\n")
-            if status != "Prepared candidate. Verify publication on GitHub." or not separator or not changes:
+            changes = blocks[target.tag]
+            if not changes:
                 raise ValueError(f"missing prepared entry for {target.tag}")
             candidate.changes[target.tag] = changes
         return candidate
@@ -81,16 +82,14 @@ def read_candidate(text: str) -> Candidate | None:
 def proposed_snapshot(snapshot: versioning.Snapshot, versions: dict[str, str]) -> versioning.Snapshot:
     catalog = json.loads(json.dumps(snapshot.catalog))
     packages = dict(snapshot.packages)
-    entries = dict((entry["id"], entry) for _, entry in skills.catalog_entries(catalog))
     for name, version in versions.items():
-        entry = catalog if name == "toolkit" else entries.get(name)
-        if entry is None:
-            raise SkillError(f"Unknown release component {name}")
+        if name != "toolkit":
+            raise SkillError("Unified releases can only change the toolkit version")
+        entry = catalog
         if version_parts(version) < version_parts(entry["version"]):
             raise SkillError(f"{name}: target {version} downgrades {entry['version']}")
         entry["version"] = version
-        if name != "toolkit":
-            packages[name] = replace(packages[name], version=version)
+        packages = {key: replace(package, version=version) for key, package in packages.items()}
     return versioning.Snapshot(catalog, packages)
 
 
@@ -130,23 +129,20 @@ def changes_for(target: Target, source: str, snapshot: versioning.Snapshot, hist
     from release import published_before
 
     baseline = published_before(target, source, history)
-    intro = f"Since `{baseline.commit}`:" if baseline else "Initial release for this target."
     changes = changelog.render_changes(source, baseline.commit if baseline else None, skill=target.skill,
                                        path=snapshot.packages[target.skill].path if target.skill else "")
-    return f"{intro}\n\n{changes or EMPTY}"
+    return changes or EMPTY
 
 
 def render(candidate: Candidate, snapshot: versioning.Snapshot, history) -> str:
     history = frozen_history(candidate, history)
     metadata = json.dumps({"source": candidate.source, "versions": candidate.versions,
                            "baselines": candidate.baselines}, sort_keys=True, separators=(",", ":"))
-    lines = ["# Changelog", "", f"{PREPARATION_HEADER}{metadata} -->", "",
-             "This changelog records prepared candidates and verified published releases.", ""]
+    lines = ["# Changelog", "", f"{PREPARATION_HEADER}{metadata} -->", ""]
     for target in candidate.targets:
-        lines.extend([f"## {target.tag}", "", "Prepared candidate. Verify publication on GitHub.", "",
-                      changes_for(target, candidate.source, snapshot, history), ""])
-    tags = sorted(history.published, key=lambda tag: (target_from_tag(tag).skill or "",
-                                                     version_parts(target_from_tag(tag).version)), reverse=True)
+        lines.extend([f"## {target.tag}", "", changes_for(target, candidate.source, snapshot, history), ""])
+    tags = sorted((tag for tag in history.published if target_from_tag(tag).skill is None),
+                  key=lambda tag: version_parts(target_from_tag(tag).version), reverse=True)
     for tag in tags:
         record = history.published[tag]
         text = source_file(record.commit, "CHANGELOG.md") if versioning.git(
@@ -155,7 +151,7 @@ def render(candidate: Candidate, snapshot: versioning.Snapshot, history) -> str:
         changes = prepared.changes.get(tag) if prepared else None
         if changes is None:
             changes = changes_for(target_from_tag(tag), record.commit, record.snapshot, history)
-        lines.extend([f"## {tag}", "", f"Published from `{record.commit}`.", "", changes, ""])
+        lines.extend([f"## {tag}", "", changes, ""])
     return "\n".join(lines)
 
 

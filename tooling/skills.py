@@ -129,8 +129,9 @@ def parse_catalog(data: bytes, *, allow_legacy: bool = False) -> dict[str, Any]:
             issues.append(f"catalog.json: duplicate category ID {category_id!r}")
         categories.add(category_id)
         for entry in category["skills"]:
-            if not legacy and (not isinstance(entry, dict) or set(entry) != {"id", "version"}):
-                issues.append(f"catalog.json: expected a skill object with id and version in {category_id!r}")
+            accepted_fields = ({"id"}, {"id", "version"}) if allow_legacy else ({"id"},)
+            if not legacy and (not isinstance(entry, dict) or set(entry) not in accepted_fields):
+                issues.append(f"catalog.json: expected a skill object with id in {category_id!r}")
                 continue
             skill_id = entry if legacy else entry["id"]
             if not isinstance(skill_id, str) or not valid_name(skill_id):
@@ -139,11 +140,14 @@ def parse_catalog(data: bytes, *, allow_legacy: bool = False) -> dict[str, Any]:
             if skill_id in listed:
                 issues.append(f"catalog.json: duplicate skill {skill_id!r}")
             listed.add(skill_id)
-            if not legacy:
+            if allow_legacy and not legacy and "version" in entry:
                 try:
                     version_parts(entry["version"])
                 except ValueError as error:
                     issues.append(f"catalog.json: skill {skill_id!r} version: {error}")
+                else:
+                    if entry["version"] != catalog.get("version"):
+                        issues.append(f"catalog.json: skill {skill_id!r} version must match the product version")
 
     if issues:
         raise SkillError("\n".join(issues))

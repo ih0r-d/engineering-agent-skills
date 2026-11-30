@@ -82,7 +82,7 @@ class CatalogTests(unittest.TestCase):
         catalog = skills.parse_catalog(json.dumps(data).encode())
         self.assertEqual("engineering-agent-skills", catalog["name"])
         self.assertEqual("0.1.0", catalog["version"])
-        self.assertEqual([("engineering", {"id": "review-code", "version": "0.1.0"})],
+        self.assertEqual([("engineering", {"id": "review-code"})],
                          list(skills.catalog_entries(catalog)))
 
     def test_rejects_missing_and_malformed_catalog_fields(self) -> None:
@@ -90,8 +90,8 @@ class CatalogTests(unittest.TestCase):
             ({"name": "other"}, {}, "product name"),
             ({"version": "v0.1.0"}, {}, "product version"),
             ({"version": None}, {}, "product version"),
-            ({}, {"version": "0.01.0"}, "skill 'review-code' version"),
-            ({}, {"version": None}, "skill 'review-code' version"),
+            ({}, {"version": "0.01.0"}, "expected a skill object"),
+            ({}, {"version": None}, "expected a skill object"),
             ({}, {"path": "redundant"}, "expected a skill object"),
             ({"categories": []}, {}, "nonempty categories list"),
         )
@@ -107,9 +107,6 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaisesRegex(skills.SkillError, "product version"):
             skills.parse_catalog(json.dumps(data).encode())
         data = self.sample_catalog(["review-code"], [])
-        del data["categories"][0]["skills"][0]["version"]
-        with self.assertRaisesRegex(skills.SkillError, "expected a skill object"):
-            skills.parse_catalog(json.dumps(data).encode())
 
     def test_rejects_duplicate_fields_and_string_based_current_catalog(self) -> None:
         with self.assertRaisesRegex(skills.SkillError, "duplicate JSON key 'version'"):
@@ -131,7 +128,7 @@ class CatalogTests(unittest.TestCase):
     def sample_catalog(first: list, second: list) -> dict:
         categories = [
             {"id": category, "name": category.title(),
-             "skills": [{"id": entry, "version": "0.1.0"} for entry in entries]}
+             "skills": [{"id": entry} for entry in entries]}
             for category, entries in (("engineering", first), ("architecture", second))
         ]
         return {"name": "engineering-agent-skills", "version": "0.1.0", "categories": categories}

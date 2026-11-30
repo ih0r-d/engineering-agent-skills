@@ -63,14 +63,10 @@ def plan_from_env(env: dict[str, str]) -> Plan:
     names = csv(env.get("RELEASE_SKILLS", ""), "Skills")
     all_skills = flag(env, "RELEASE_ALL_SKILLS")
     publish = flag(env, "RELEASE_PUBLISH")
-    if flag(env, "RELEASE_ATTEST") and (not publish or revision != env.get("GITHUB_SHA")):
-        raise SkillError("Attestation requires explicit publication and the workflow dispatch commit")
-    plan = plan_for_revision(revision, mode, names, all_skills, publish)
-    approved = set(csv(env.get("RELEASE_APPROVED_TAGS", ""), "Approved tags"))
-    expected = {target.tag for target in plan.targets} if publish else set()
-    if approved != expected:
-        raise SkillError(f"Approved tags must match the requested publication exactly: {', '.join(sorted(expected)) or '(none)'}")
-    recovery_ids(env, expected)
+    if mode != "toolkit" or names or all_skills:
+        raise SkillError("New releases use one unified toolkit version and the v<VERSION> tag")
+    plan = plan_for_revision(revision, "toolkit", [], False, publish)
+    recovery_ids(env, {target.tag for target in plan.targets})
     return plan
 
 
@@ -195,19 +191,6 @@ def release_notes(plan: Plan, target: Target, history: History, sums: Path,
                   prepared: release_candidate.Candidate | None = None) -> str:
     lines = [f"<!-- engineering-agent-skills-release {plan.commit} {file_digest(sums)[1]} -->", "",
              f"# {target.title}", "", f"Source commit `{plan.commit}`.", ""]
-    baseline = published_before(target, plan.commit, history)
-    if target.skill is None:
-        lines.extend(["Toolkit release. Included skill versions:", ""])
-        old = baseline.snapshot.packages if baseline else {}
-        for name, package in sorted(plan.snapshot.packages.items()):
-            previous = old.get(name)
-            changed = f" (was `{previous.version}`)" if previous and previous.version != package.version else ""
-            lines.append(f"- `{name}` `{package.version}`{changed}")
-        for name in sorted(old.keys() - plan.snapshot.packages.keys()):
-            lines.append(f"- Removed `{name}`")
-    else:
-        lines.append("Independent skill release.")
-
     lines.extend(["", "## Changes", ""])
     if prepared:
         lines.append(prepared.changes[target.tag])
@@ -382,6 +365,9 @@ def publish(plan: Plan, remote: GitHub, output: Path, env: dict[str, str]) -> No
     expected = bundle_files(plan, output)
     history = released_history(remote)
     prepared = verify_prepared_bundle(plan, history, output)
+    check_plan(plan, history, lambda tag: remote.tag_commit(tag, annotated=True))
+    for target in plan.targets:
+        remote.ensure_annotated_tag(target.tag, plan.commit, f"{target.tag}\n")
     check_plan(plan, history, lambda tag: remote.tag_commit(tag, annotated=True), require_tags=True)
 
     # Inspect every existing release before creating or changing any draft.
@@ -457,8 +443,6 @@ def main() -> int:
     for command in ("prepare", "verify", "publish"):
         subcommand = commands.add_parser(command)
         subcommand.add_argument("bundle", type=Path)
-        if command == "verify":
-            subcommand.add_argument("--authorize", action="store_true", help="Check publication gates before attesting")
     args = parser.parse_args()
     try:
         env = dict(os.environ)
@@ -470,12 +454,6 @@ def main() -> int:
             print(plan.commit)
         elif args.command == "verify":
             bundle_files(plan, args.bundle)
-            if args.authorize:
-                remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))
-                authorize(plan, env, remote)
-                history = released_history(remote)
-                verify_prepared_bundle(plan, history, args.bundle)
-                check_plan(plan, history, lambda tag: remote.tag_commit(tag, annotated=True), require_tags=True)
             print(f"Verified {len(plan.targets)} release batches from {plan.commit}")
         else:
             remote = GitHub(env.get("GITHUB_REPOSITORY", ""), env.get("GH_TOKEN", ""))

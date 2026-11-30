@@ -47,6 +47,13 @@ class FakeGitHub:
     def tag_commit(self, tag: str, *, annotated: bool = False) -> str | None:
         return self.tags.get(tag)
 
+    def ensure_annotated_tag(self, tag: str, commit: str, message: str) -> None:
+        if tag in self.tags and self.tags[tag] != commit:
+            raise skills.SkillError(f"Release tag {tag} already points to a different commit")
+        if tag not in self.tags:
+            self.tags[tag] = commit
+            self.events.append(("tag", tag, message))
+
     def releases(self) -> list[dict]:
         return copy.deepcopy(list(self.records.values()))
 
@@ -122,7 +129,7 @@ class ReleaseTests(unittest.TestCase):
         self.git("init", "-q")
         self.catalog = {"name": "engineering-agent-skills", "version": "0.1.0", "categories": [
             {"id": "engineering", "name": "Engineering", "skills": [
-                {"id": "alpha", "version": "0.1.0"}, {"id": "beta", "version": "0.1.0"},
+                {"id": "alpha"}, {"id": "beta"},
             ]},
         ]}
         for skill in ("alpha", "beta"):
@@ -146,8 +153,7 @@ class ReleaseTests(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def change(self, skill: str, version: str) -> None:
-        entry = next(item for item in self.catalog["categories"][0]["skills"] if item["id"] == skill)
-        entry["version"] = version
+        self.catalog["version"] = version
         with (self.root / "skills/engineering" / skill / "SKILL.md").open("a", encoding="utf-8") as file:
             file.write(f"Change for {version}.\n")
 
@@ -157,7 +163,7 @@ class ReleaseTests(unittest.TestCase):
 
     def authorized(self, *tags: str, **options: str) -> tuple[release.Plan, dict]:
         env = self.env(RELEASE_PUBLISH="true", RELEASE_PUBLICATION_ENABLED="true",
-                       RELEASE_APPROVED_TAGS=",".join(tags), **options)
+                       **options)
         plan = release.plan_from_env(env)
         self.remote.tags.update({tag: plan.commit for tag in tags})
         return plan, env
@@ -183,8 +189,9 @@ class ReleaseTests(unittest.TestCase):
         release.prepare(plan, self.remote, self.bundle)
         self.assertEqual(1, len(release.bundle_files(plan, self.bundle)))
         notes = (self.bundle / "toolkit/notes.md").read_text(encoding="utf-8")
-        self.assertIn("Initial release", notes)
-        self.assertIn("`alpha` `0.1.0`", notes)
+        self.assertIn("No user-facing changes in this release", notes)
+        self.assertNotIn("Included skill versions", notes)
+        self.assertNotIn("`alpha` `0.1.0`", notes)
         self.assertEqual([], self.remote.events)
         self.assertEqual({}, self.remote.tags)
         self.assertEqual("", self.git("status", "--porcelain"))
@@ -200,47 +207,30 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse((self.workspace / "blocked").exists())
         self.assertEqual([], self.remote.events)
 
-    def test_skills_and_combined_keep_independent_batches_and_manifests(self) -> None:
-        for mode, options, directories in (
-            ("skills", {"RELEASE_SKILLS": "beta, alpha"}, {"skill-alpha", "skill-beta"}),
-            ("combined", {"RELEASE_ALL_SKILLS": "true"}, {"toolkit", "skill-alpha", "skill-beta"}),
-        ):
-            with self.subTest(mode=mode):
-                plan = release.plan_from_env(self.env(RELEASE_MODE=mode, **options))
-                bundle = self.workspace / mode
-                release.prepare(plan, self.remote, bundle)
-                self.assertEqual(directories, {entry.name for entry in bundle.iterdir()})
-                for target, files in release.bundle_files(plan, bundle).items():
-                    self.assertEqual(target.filenames, files.keys())
-                    manifest = json.loads((bundle / target.directory / "assets/manifest.json").read_bytes())
-                    self.assertEqual(self.commit, manifest["source_revision"])
-                    self.assertEqual(1, len(manifest["artifacts"]))
-                    self.assertEqual(target.skill, manifest["artifacts"][0]["skill_id"])
-                self.assertEqual([], self.remote.events)
-
-    def test_retiring_skill_keeps_historical_plan_and_existing_tag_protection(self) -> None:
-        options = {"RELEASE_MODE": "combined", "RELEASE_ALL_SKILLS": "true"}
-        historical = release.plan_from_env(self.env(**options))
+    def test_independent_skill_release_modes_are_rejected(self) -> None:
+        for mode, options in (("skills", {"RELEASE_SKILLS": "beta,alpha"}),
+                              ("combined", {"RELEASE_ALL_SKILLS": "true"})):
+            with self.subTest(mode=mode), self.assertRaisesRegex(skills.SkillError, "unified toolkit version"):
+                release.plan_from_env(self.env(RELEASE_MODE=mode, **options))
+    def test_retiring_skill_keeps_historical_toolkit_snapshot_and_tag_protection(self) -> None:
+        historical = release.plan_for_revision(self.commit, "toolkit", [], False)
         self.catalog["categories"][0]["skills"].pop()
         shutil.rmtree(self.root / "skills/engineering/beta")
         refined = self.record_commit()
-        current = release.plan_from_env(self.env(RELEASE_REVISION=refined, **options))
-        self.assertEqual(["alpha/v0.1.0", "v0.1.0"], [target.tag for target in current.targets])
-        self.assertEqual(["alpha/v0.1.0", "beta/v0.1.0", "v0.1.0"], [target.tag for target in historical.targets])
-        self.remote.tags.update({target.tag: self.commit for target in historical.targets})
+        current = release.plan_for_revision(refined, "toolkit", [], False)
+        self.assertEqual(["v0.1.0"], [target.tag for target in current.targets])
+        self.assertEqual({"alpha", "beta"}, set(historical.snapshot.packages))
+        self.remote.tags["v0.1.0"] = self.commit
         with self.assertRaisesRegex(skills.SkillError, r"Tag v0\.1\.0 already points to a different commit"):
             release.prepare(current, self.remote, self.bundle)
         self.assertFalse(self.bundle.exists())
-        self.assertEqual([], self.remote.events)
-
     def test_input_validation_rejects_missing_selection_injection_and_wrong_approval(self) -> None:
         for options in ({"RELEASE_REVISION": "HEAD"}, {"RELEASE_MODE": "other"}, {"RELEASE_MODE": "skills"},
                         {"RELEASE_MODE": "skills", "RELEASE_SKILLS": "alpha; echo unsafe"},
                         {"RELEASE_MODE": "combined", "RELEASE_SKILLS": "alpha,,beta"},
                         {"RELEASE_MODE": "combined", "RELEASE_SKILLS": "alpha", "RELEASE_ALL_SKILLS": "true"},
-                        {"RELEASE_ALL_SKILLS": "true"}, {"RELEASE_PUBLISH": "true"},
-                        {"RELEASE_PUBLISH": "true", "RELEASE_APPROVED_TAGS": "v0.2.0"},
-                        {"RELEASE_APPROVED_TAGS": "v0.1.0"}, {"RELEASE_ATTEST": "true"}):
+                        {"RELEASE_ALL_SKILLS": "true"},
+                        {"RELEASE_PUBLISH": "maybe"}):
             with self.subTest(options=options), self.assertRaises(skills.SkillError):
                 release.plan_from_env(self.env(**options))
 
@@ -264,105 +254,65 @@ class ReleaseTests(unittest.TestCase):
             release.publish(plan, self.remote, self.bundle, env)
         self.assertEqual([], self.remote.events)
 
-    def test_expected_tag_must_exist_and_match_the_candidate_commit(self) -> None:
+    def test_publication_creates_tag_automatically_and_retry_preserves_it(self) -> None:
         plan, env = self.authorized("v0.1.0")
         release.prepare(plan, self.remote, self.bundle)
         self.remote.tags.clear()
-        with self.assertRaisesRegex(skills.SkillError, "existing approved tag"):
-            release.publish(plan, self.remote, self.bundle, env)
+        release.publish(plan, self.remote, self.bundle, env)
+        self.assertEqual(plan.commit, self.remote.tags["v0.1.0"])
+        self.assertIn(("tag", "v0.1.0", "v0.1.0\n"), self.remote.events)
+        events = self.remote.events.copy()
+        release.publish(plan, self.remote, self.bundle, env)
+        self.assertEqual(events, self.remote.events)
         self.remote.tags["v0.1.0"] = "a" * 40
-        with self.assertRaisesRegex(skills.SkillError, "different commit"):
+        with self.assertRaisesRegex(skills.SkillError, "no longer resolves to its recorded commit"):
             release.publish(plan, self.remote, self.bundle, env)
-        self.assertEqual([], self.remote.events)
-
-    def test_history_uses_semver_and_includes_skills_from_every_toolkit_release(self) -> None:
+    def test_toolkit_history_uses_unified_skill_versions(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))
-        self.change("alpha", "0.10.0")
-        newer = self.record_commit("Improve alpha @example")
-        self.seed(newer, release.Target("alpha", "0.10.0"))
-        self.change("beta", "0.9.0")
-        self.catalog["version"] = "0.2.0"
-        toolkit = self.record_commit()
-        self.seed(toolkit, release.Target(None, "0.2.0"))
+        self.change("alpha", "0.1.1")
+        newer = self.record_commit("feat: update alpha")
+        self.seed(newer, release.Target(None, "0.1.1"))
         history = release.released_history(self.remote)
-        self.assertEqual(toolkit, history.toolkit.commit)
-        self.assertEqual(newer, history.skills["alpha"].commit)
-        self.assertEqual(toolkit, history.skills["beta"].commit)
-
-        self.change("alpha", "0.9.0")
-        self.catalog["version"] = "0.3.0"
-        candidate = self.record_commit()
-        plan = release.plan_from_env(self.env(RELEASE_REVISION=candidate, RELEASE_MODE="combined",
-                                              RELEASE_SKILLS="alpha"))
-        with self.assertRaisesRegex(skills.SkillError, "regressed from 0.10.0 to 0.9.0"):
-            release.prepare(plan, self.remote, self.bundle)
-        self.assertFalse(self.bundle.exists())
-
-    def test_release_notes_use_separate_published_ranges_and_preserve_marker(self) -> None:
+        self.assertEqual(newer, history.toolkit.commit)
+        self.assertEqual({"0.1.1"}, {item.version for item in history.toolkit.snapshot.packages.values()})
+    def test_release_notes_are_toolkit_level_and_preserve_integrity_marker(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))
-        self.change("alpha", "0.2.0")
-        independent = self.record_commit()
-        self.seed(independent, release.Target("alpha", "0.2.0"))
-        self.change("alpha", "0.3.0")
-        self.catalog["version"] = "0.2.0"
-        commit = self.record_commit()
-        # A later successful independent release is outside the notes' source range.
-        self.change("alpha", "0.4.0")
-        later = self.record_commit()
-        self.seed(later, release.Target("alpha", "0.4.0"))
+        self.change("alpha", "0.1.1")
+        commit = self.record_commit("feat: improve alpha")
         history = release.released_history(self.remote)
-        plan = release.plan_for_revision(commit, "combined", ["alpha"], False)
+        plan = release.plan_for_revision(commit, "toolkit", [], False)
         sums = self.workspace / "SHA256SUMS"
         sums.write_text("Fixture checksum file", encoding="utf-8")
-        for target, baseline in zip(plan.targets, [independent, self.commit]):
-            notes = release.release_notes(plan, target, history, sums)
-            release.changelog.render_changes.assert_called_with(
-                commit, baseline, skill=target.skill,
-                path="skills/engineering/alpha" if target.skill else "",
-            )
-            self.assertEqual((commit, release.file_digest(sums)[1]), release.marker(notes, target.tag))
-            self.assertIn(f"Since `{baseline}`", notes)
-
-    def test_renamed_repository_resolves_published_baselines(self) -> None:
+        target = plan.targets[0]
+        notes = release.release_notes(plan, target, history, sums)
+        self.assertEqual((commit, release.file_digest(sums)[1]), release.marker(notes, target.tag))
+        self.assertIn("No user-facing changes in this release", notes)
+        self.assertNotIn("Included skill versions", notes)
+        self.assertNotIn("Independent skill release", notes)
+    def test_renamed_repository_resolves_published_toolkit_baseline(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))
-        self.change("alpha", "0.2.0")
-        newer = self.record_commit()
-        self.seed(newer, release.Target("alpha", "0.2.0"))
-        for tag, record in self.remote.records.items():
-            record["html_url"] = f"https://github.com/example/former-name/releases/tag/{tag}"
-        responses = {"/releases?per_page=100&page=1": self.remote.releases()}
-        for tag, record in self.remote.records.items():
-            responses[f"/git/ref/tags/{tag}"] = {
-                "ref": f"refs/tags/{tag}", "object": {"type": "commit", "sha": self.remote.tags[tag]},
-            }
-            responses[f"/releases/{record['id']}/assets?per_page=100&page=1"] = [
-                {"id": index, **asset} for index, asset in enumerate(self.remote.assets(record["id"]), 1)
-            ]
+        record = self.remote.records["v0.1.0"]
+        record["html_url"] = "https://github.com/example/former-name/releases/tag/v0.1.0"
+        responses = {"/releases?per_page=100&page=1": self.remote.releases(),
+                     "/git/ref/tags/v0.1.0": {"ref": "refs/tags/v0.1.0",
+                     "object": {"type": "commit", "sha": self.remote.tags["v0.1.0"]}},
+                     f"/releases/{record['id']}/assets?per_page=100&page=1": [
+                         {"id": index, **asset} for index, asset in enumerate(self.remote.assets(record["id"]), 1)]}
         api = "https://api.github.com/repos/ih0r-d/skills"
         remote = github_release.GitHub("ih0r-d/skills", "mock-token")
-
         def respond(request, *, timeout):
             self.assertTrue(request.full_url.startswith(api + "/"))
             return BytesIO(json.dumps(responses[request.full_url.removeprefix(api)]).encode())
-
         with patch.object(remote.opener, "open", side_effect=respond):
             history = release.released_history(remote)
         self.assertEqual(self.commit, history.toolkit.commit)
-        self.assertEqual(newer, history.skills["alpha"].commit)
-        self.assertEqual(self.commit, history.skills["beta"].commit)
-
-    def test_older_toolkit_cannot_bypass_newer_independent_baseline(self) -> None:
+    def test_same_version_product_snapshot_is_immutable(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))
-        self.change("alpha", "0.2.0")
-        published = self.record_commit()
-        self.seed(published, release.Target("alpha", "0.2.0"))
-        self.change("alpha", "0.2.0")
-        self.catalog["version"] = "0.2.0"
-        changed = self.record_commit()
+        self.change("alpha", "0.1.0")
+        changed = self.record_commit("feat: changed without version bump")
         plan = release.plan_from_env(self.env(RELEASE_REVISION=changed))
-        with self.assertRaisesRegex(skills.SkillError, "package changed at already released version 0.2.0"):
+        with self.assertRaisesRegex(skills.SkillError, "already released version 0.1.0"):
             release.prepare(plan, self.remote, self.bundle)
-
     def test_incomplete_or_inconsistent_published_history_fails_closed(self) -> None:
         self.seed(self.commit, release.Target(None, "0.1.0"))
         self.remote.tags["v0.1.0"] = "a" * 40
@@ -397,37 +347,21 @@ class ReleaseTests(unittest.TestCase):
         actions = self.remote.events.copy()
         release.publish(toolkit, self.remote, self.bundle, env)
         self.assertEqual(actions, self.remote.events)
-
-        independent, env = self.authorized("alpha/v0.1.0", "beta/v0.1.0", RELEASE_MODE="skills",
-                                           RELEASE_SKILLS="alpha,beta")
-        bundle = self.workspace / "independent"
-        release.prepare(independent, self.remote, bundle)
-        release.publish(independent, self.remote, bundle, env)
         self.assertEqual("v0.1.0", self.remote.latest)
-        self.assertIn(("publish", "alpha/v0.1.0", False), self.remote.events)
-        self.assertIn(("publish", "beta/v0.1.0", False), self.remote.events)
-
-    def test_retry_resumes_partial_upload_and_partial_combined_publication(self) -> None:
-        plan, env = self.authorized("alpha/v0.1.0", "beta/v0.1.0", "v0.1.0", RELEASE_MODE="combined",
-                                    RELEASE_ALL_SKILLS="true")
+    def test_retry_resumes_partial_upload_and_publication_without_replacing_assets(self) -> None:
+        plan, env = self.authorized("v0.1.0")
         release.prepare(plan, self.remote, self.bundle)
         self.remote.fail_upload = True
         with self.assertRaisesRegex(skills.SkillError, "upload interrupted"):
             release.publish(plan, self.remote, self.bundle, env)
-        self.assertTrue(all(record["draft"] for record in self.remote.records.values()))
-
-        self.remote.fail_publish = "beta/v0.1.0"
+        self.assertTrue(self.remote.records["v0.1.0"]["draft"])
+        self.remote.fail_publish = "v0.1.0"
         with self.assertRaisesRegex(skills.SkillError, "publication interrupted"):
             release.publish(plan, self.remote, self.bundle, env)
-        self.assertFalse(self.remote.records["alpha/v0.1.0"]["draft"])
         self.assertTrue(self.remote.records["v0.1.0"]["draft"])
-
         release.publish(plan, self.remote, self.bundle, env)
-        self.assertFalse(any(item["draft"] for item in self.remote.records.values()))
-        self.assertEqual(9, sum(event[0] == "upload" for event in self.remote.events))
-        self.assertEqual([("publish", "alpha/v0.1.0", False), ("publish", "beta/v0.1.0", False),
-                          ("publish", "v0.1.0", True)], [event for event in self.remote.events if event[0] == "publish"])
-
+        self.assertFalse(self.remote.records["v0.1.0"]["draft"])
+        self.assertEqual(3, sum(event[0] == "upload" for event in self.remote.events))
     def test_create_uses_id_even_if_drafts_are_missing_from_listing(self) -> None:
         plan, env = self.authorized("v0.1.0")
         release.prepare(plan, self.remote, self.bundle)
@@ -581,6 +515,26 @@ class GitHubProtocolTests(unittest.TestCase):
         self.assertEqual({"tag_name": "v0.1.0", "name": "Toolkit", "body": "fixture body",
                           "draft": True, "prerelease": False, "make_latest": "false"},
                          request.call_args.kwargs["fields"])
+
+    def test_automatic_annotated_tag_creation_is_idempotent_and_never_moves_refs(self) -> None:
+        commit = "a" * 40
+        tag_object = "b" * 40
+        with patch.object(self.remote, "tag_commit", side_effect=[None, commit, commit]) as read:
+            with patch.object(self.remote, "request", side_effect=[{"sha": tag_object}, {"ref": "refs/tags/v0.1.1"}]) as write:
+                self.remote.ensure_annotated_tag("v0.1.1", commit, "v0.1.1\n")
+        self.assertEqual([("/git/tags",), ("/git/refs",)], [call.args for call in write.call_args_list])
+        self.assertEqual("POST", write.call_args_list[0].kwargs["method"])
+        self.assertEqual({"tag": "v0.1.1", "message": "v0.1.1\n", "object": commit, "type": "commit"},
+                         write.call_args_list[0].kwargs["fields"])
+        self.assertEqual({"ref": "refs/tags/v0.1.1", "sha": tag_object}, write.call_args_list[1].kwargs["fields"])
+        self.assertEqual(2, read.call_count)
+        with patch.object(self.remote, "tag_commit", return_value=commit):
+            with patch.object(self.remote, "request") as write:
+                self.remote.ensure_annotated_tag("v0.1.1", commit, "v0.1.1\n")
+                write.assert_not_called()
+        with patch.object(self.remote, "tag_commit", return_value="c" * 40):
+            with self.assertRaisesRegex(skills.SkillError, "different commit"):
+                self.remote.ensure_annotated_tag("v0.1.1", commit, "v0.1.1\n")
 
     def test_reads_retry_transient_errors_and_writes_are_sent_once(self) -> None:
         def outage():

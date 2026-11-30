@@ -21,7 +21,6 @@ import package_skills as packaging
 import release
 from release_candidate import Candidate, proposed_snapshot, read_candidate, release_metadata_files, render, source_file, verify
 from release_plan import PREPARATION_FILES, Plan
-from release_tags import network_git, require_same_remote, resolve_source
 import skills
 from skills import SkillError, version_parts
 import versioning
@@ -31,6 +30,31 @@ REF = f"refs/heads/{BRANCH}"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 COMMIT_MARKER = "Release-Preparation: automated-v1"
 PULL_MARKER = "<!-- engineering-agent-skills-release-preparation -->"
+
+
+def require_same_remote(remote: str) -> None:
+    fetch = versioning.git("remote", "get-url", "--all", remote).decode().splitlines()
+    push = versioning.git("remote", "get-url", "--push", "--all", remote).decode().splitlines()
+    if len(fetch) != 1 or fetch != push:
+        raise SkillError(f"Configure one identical fetch and push URL for {remote}")
+
+
+def network_git(args: list[str], *, config: dict[str, str] | None = None) -> str:
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_ALLOW_PROTOCOL": "https:ssh:file"}
+    if config:
+        env["GIT_CONFIG_COUNT"] = str(len(config))
+        for index, (key, value) in enumerate(config.items()):
+            env[f"GIT_CONFIG_KEY_{index}"] = key
+            env[f"GIT_CONFIG_VALUE_{index}"] = value
+    return subprocess.run(["git", *args], cwd=skills.REPOSITORY, env=env, capture_output=True,
+                          check=True, text=True, timeout=30).stdout
+
+
+def resolve_source(revision: str) -> str:
+    try:
+        return versioning.git("rev-parse", "--verify", "--end-of-options", f"{revision}^{{commit}}").decode().strip()
+    except SkillError as error:
+        raise SkillError(f"Cannot resolve {revision!r}. Choose a local Git commit, branch, or tag.") from error
 
 
 @dataclass(frozen=True)
@@ -49,8 +73,8 @@ def targets_from_request(snapshot, env: dict[str, str]) -> dict[str, str]:
     mode = env.get("PREPARE_MODE", "toolkit")
     names = release.csv(env.get("PREPARE_SKILLS", ""), "Skills")
     all_skills = release.flag(env, "PREPARE_ALL_SKILLS")
-    if mode not in packaging.MODES or (names and all_skills):
-        raise SkillError("Choose a release scope and either selected skills or all skills")
+    if mode != "toolkit" or names or all_skills:
+        raise SkillError("New releases use one unified toolkit version and the v<VERSION> tag")
     selected = packaging.select_skills(mode, names, all_skills, snapshot.packages)
     if "toolkit" in selected:
         raise SkillError("The toolkit version selector is reserved")
@@ -271,9 +295,8 @@ def apply(proposal: Proposal, remote: GitHub, env: dict[str, str]) -> str:
     source = proposal.candidate.source
     if (not release.flag(env, "PREPARE_APPLY") or env.get("GITHUB_ACTIONS") != "true"
             or env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or env.get("GITHUB_SHA") != source
-            or env.get("GITHUB_REF") != "refs/heads/main" or not remote.token
-            or proposal.digest != env.get("PREPARE_EXPECTED_DIGEST")):
-        raise SkillError("Apply requires the matching validated preview from a manual main workflow")
+            or env.get("GITHUB_REF") != "refs/heads/main" or not remote.token):
+        raise SkillError("Apply requires a protected main workflow dispatch")
     require_same_remote("origin")
     expected_url = f"https://github.com/{remote.repository}"
     origin = versioning.git("remote", "get-url", "origin").decode().strip()
@@ -318,11 +341,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["preview", "apply"], nargs="?", default="preview")
     parser.add_argument("--rev", help="Require this exact main revision")
-    parser.add_argument("--mode", choices=packaging.MODES, default="toolkit")
-    parser.add_argument("--skills", default="", help="Comma-separated skill selection")
-    parser.add_argument("--all-skills", action="store_true")
-    parser.add_argument("--initial", action="store_true")
-    parser.add_argument("--versions", default="", help="Comma-separated ID=keep|patch|minor|major|VERSION choices")
+    parser.add_argument("--increment", choices=versioning.INCREMENTS, default="patch")
     parser.add_argument("--report", type=Path, help="Create a new preview report directory")
     args = parser.parse_args()
     env = dict(os.environ)
@@ -330,8 +349,8 @@ def main() -> int:
         repository = env.get("GITHUB_REPOSITORY") or changelog.github_repository()
         remote = GitHub(repository, env.get("GH_TOKEN", ""))
         source = select_source(remote, resolve_source(args.rev) if args.rev else env.get("GITHUB_SHA"))
-        for key, value in {"MODE": args.mode, "SKILLS": args.skills, "ALL_SKILLS": str(args.all_skills).lower(),
-                           "INITIAL": str(args.initial).lower(), "VERSIONS": args.versions}.items():
+        for key, value in {"MODE": "toolkit", "SKILLS": "", "ALL_SKILLS": "false",
+                           "INITIAL": "false", "VERSIONS": f"toolkit={args.increment}"}.items():
             env.setdefault(f"PREPARE_{key}", value)
         proposal = prepare_proposal(source, remote, env)
         print(proposal.summary)

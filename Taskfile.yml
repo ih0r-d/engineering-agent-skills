@@ -11,7 +11,7 @@ tasks:
       - task --list
 
   validate:
-    desc: Validate catalog versions, membership, skill resources, and the Agent Skills specification
+    desc: Validate unified catalog version, membership, skill resources, and Agent Skills metadata
     cmds:
       - python3 -B tooling/skills.py validate
       - task: validate:spec
@@ -72,13 +72,8 @@ tasks:
     cmds:
       - python3 -B tooling/versioning.py show
 
-  version:list:
-    desc: List individual skill versions
-    cmds:
-      - python3 -B tooling/versioning.py list
-
   version:check:
-    desc: Check catalog versions and any explicit released baselines
+    desc: Check the unified catalog version and an optional toolkit release baseline
     cmds:
       - python3 -B tooling/versioning.py check {{.CLI_ARGS}}
 
@@ -88,7 +83,7 @@ tasks:
       - python3 -B tooling/versioning.py diff {{.CLI_ARGS}}
 
   version:bump:
-    desc: Preview or apply an explicit toolkit or skill version increment
+    desc: Preview or apply a unified toolkit and skill version increment
     cmds:
       - python3 -B tooling/versioning.py bump {{.CLI_ARGS}}
 
@@ -98,17 +93,17 @@ tasks:
       - python3 -B tooling/package_skills.py build toolkit {{.CLI_ARGS}}
 
   package:skills:
-    desc: Build standalone ZIPs for selected skills from a Git revision
+    desc: Build standalone skill ZIPs at the unified toolkit version
     cmds:
       - python3 -B tooling/package_skills.py build skills {{.CLI_ARGS}}
 
   package:all:
-    desc: Explicitly build standalone ZIPs for every skill
+    desc: Build standalone ZIPs for every skill at the unified toolkit version
     cmds:
       - python3 -B tooling/package_skills.py build skills --all-skills {{.CLI_ARGS}}
 
   package:combined:
-    desc: Build the toolkit ZIP and selected standalone ZIPs from a Git revision
+    desc: Build toolkit and selected skill ZIPs at the unified toolkit version
     cmds:
       - python3 -B tooling/package_skills.py build combined {{.CLI_ARGS}}
 
@@ -121,51 +116,6 @@ tasks:
     desc: Remove only the files in a verified generated batch
     cmds:
       - python3 -B tooling/package_skills.py clean {{.CLI_ARGS}}
-
-  release:tags:toolkit:
-    desc: Preview or apply local toolkit release tags
-    cmds:
-      - python3 -B tooling/release_tags.py toolkit {{.CLI_ARGS}}
-
-  release:tags:skills:
-    desc: Preview or apply local tags for selected skills
-    cmds:
-      - python3 -B tooling/release_tags.py skills {{.CLI_ARGS}}
-
-  release:tags:all:
-    desc: Preview or apply local tags for every skill
-    cmds:
-      - python3 -B tooling/release_tags.py skills --all-skills {{.CLI_ARGS}}
-
-  release:tags:combined:
-    desc: Preview or apply local toolkit and skill tags
-    cmds:
-      - python3 -B tooling/release_tags.py combined {{.CLI_ARGS}}
-
-  release:tags:list:
-    desc: Inspect local and remote tag identities without changing refs
-    cmds:
-      - python3 -B tooling/release_tags.py list {{.CLI_ARGS}}
-
-  release:tags:delete:
-    desc: Preview bounded tag deletion or apply it with explicit approval
-    cmds:
-      - python3 -B tooling/release_tags.py delete {{.CLI_ARGS}}
-
-  release:prepare:preview:
-    desc: Preview release versions and changelog against verified GitHub release history
-    cmds:
-      - python3 -B tooling/release_prepare.py preview {{.CLI_ARGS}}
-
-  changelog:generate:
-    desc: Regenerate the prepared changelog or render legacy published toolkit history
-    cmds:
-      - python3 -B tooling/changelog.py {{.CLI_ARGS}}
-
-  changelog:check:
-    desc: Check the changelog against verified release history
-    cmds:
-      - python3 -B tooling/changelog.py --check {{.CLI_ARGS}}
 
   security:secrets:
     desc: Scan the Git history of HEAD or an explicit revision with Gitleaks

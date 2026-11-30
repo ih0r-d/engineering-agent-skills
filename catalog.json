@@ -7,20 +7,16 @@
       "name": "Software Engineering",
       "skills": [
         {
-          "id": "implement",
-          "version": "0.1.0"
+          "id": "implement"
         },
         {
-          "id": "prototype",
-          "version": "0.1.0"
+          "id": "prototype"
         },
         {
-          "id": "review-code",
-          "version": "0.1.0"
+          "id": "review-code"
         },
         {
-          "id": "refactor-code",
-          "version": "0.1.0"
+          "id": "refactor-code"
         }
       ]
     },
@@ -29,12 +25,10 @@
       "name": "Software Architecture",
       "skills": [
         {
-          "id": "design-system",
-          "version": "0.1.0"
+          "id": "design-system"
         },
         {
-          "id": "review-architecture",
-          "version": "0.1.0"
+          "id": "review-architecture"
         }
       ]
     },
@@ -43,16 +37,13 @@
       "name": "Bug Fixing and Reliability",
       "skills": [
         {
-          "id": "debug",
-          "version": "0.1.0"
+          "id": "debug"
         },
         {
-          "id": "analyze-performance",
-          "version": "0.1.0"
+          "id": "analyze-performance"
         },
         {
-          "id": "analyze-incident",
-          "version": "0.1.0"
+          "id": "analyze-incident"
         }
       ]
     },
@@ -61,12 +52,10 @@
       "name": "Testing and Quality Assurance",
       "skills": [
         {
-          "id": "test-code",
-          "version": "0.1.0"
+          "id": "test-code"
         },
         {
-          "id": "review-security",
-          "version": "0.1.0"
+          "id": "review-security"
         }
       ]
     },
@@ -75,28 +64,22 @@
       "name": "Software Delivery",
       "skills": [
         {
-          "id": "maintain-build",
-          "version": "0.1.0"
+          "id": "maintain-build"
         },
         {
-          "id": "maintain-containers",
-          "version": "0.1.0"
+          "id": "maintain-containers"
         },
         {
-          "id": "manage-ci-cd",
-          "version": "0.1.0"
+          "id": "manage-ci-cd"
         },
         {
-          "id": "manage-git",
-          "version": "0.1.0"
+          "id": "manage-git"
         },
         {
-          "id": "release-software",
-          "version": "0.1.0"
+          "id": "release-software"
         },
         {
-          "id": "deploy",
-          "version": "0.1.0"
+          "id": "deploy"
         }
       ]
     },
@@ -105,28 +88,22 @@
       "name": "Engineering Productivity",
       "skills": [
         {
-          "id": "clarify-requirements",
-          "version": "0.1.0"
+          "id": "clarify-requirements"
         },
         {
-          "id": "write-spec",
-          "version": "0.1.0"
+          "id": "write-spec"
         },
         {
-          "id": "plan-work",
-          "version": "0.1.0"
+          "id": "plan-work"
         },
         {
-          "id": "bootstrap-project",
-          "version": "0.1.0"
+          "id": "bootstrap-project"
         },
         {
-          "id": "write-docs",
-          "version": "0.1.0"
+          "id": "write-docs"
         },
         {
-          "id": "handoff",
-          "version": "0.1.0"
+          "id": "handoff"
         }
       ]
     }
