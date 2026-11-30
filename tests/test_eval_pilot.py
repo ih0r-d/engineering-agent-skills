@@ -21,6 +21,10 @@ import evaluation_cases
 import skills
 
 
+# Allow for JVM startup on shared CI runners while keeping fixture commands bounded.
+GRADER_COMMAND_TIMEOUT = 30
+
+
 class PilotTests(unittest.TestCase):
     def setUp(self) -> None:
         self.cases = eval_pilot.scenarios()
@@ -77,7 +81,7 @@ class PilotTests(unittest.TestCase):
             def execute(name, command, *, expected_output=None):
                 result = subprocess.run(
                     [tools[command[0]], *command[1:]], cwd=grading, env={"PATH": os.defpath},
-                    capture_output=True, text=True, timeout=15, check=False,
+                    capture_output=True, text=True, timeout=GRADER_COMMAND_TIMEOUT, check=False,
                 )
                 passed = result.returncode == 0 and (
                     expected_output is None or result.stdout.strip() == expected_output
@@ -108,7 +112,7 @@ class PilotTests(unittest.TestCase):
         if not all(tools.values()):
             self.skipTest("An installed Java 11+ JDK is optional")
         version = subprocess.run([tools["javac"], "-version"], capture_output=True, text=True,
-                                 env={"PATH": os.defpath}, timeout=5, check=False)
+                                 env={"PATH": os.defpath}, timeout=GRADER_COMMAND_TIMEOUT, check=False)
         match = re.search(r"\bjavac (\d+)", version.stdout + version.stderr)
         if version.returncode or not match or int(match[1]) < 11:
             self.skipTest("An installed Java 11+ JDK is optional")
