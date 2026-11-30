@@ -49,15 +49,46 @@ directories only; providing a template does not extend installer support to anot
 2. Start with current authoritative project instructions, approved requirements and contracts at the
    relevant revision. Inspect the smallest relevant part of the codebase; expand only when evidence
    requires it. Recheck a stale summary against the source if the contract or revision changed.
-3. Activate relevant skills using their descriptions and use the skill workflow to choose supporting
-   resources.
+3. Select skills by requested outcome and respect explicit user selections and exclusions. Use the
+   client's supported discovery and loading mechanisms. Load a complementary skill only for a
+   distinct unresolved decision or task within the authorized scope. If it is unavailable, use the
+   active workflow and project instructions. A skill mention grants no new authorization.
 4. Read only references needed for the current decision. Reuse already available evidence instead of
    repeatedly opening unchanged files.
 5. Use existing project commands for verification. Run skill scripts only when relevant and
    authorized.
-6. Preserve the exact repository revision, governing requirements and constraints, affected paths,
-   unresolved decisions, and the next safe action. For verification, retain the actual command,
-   outcome and evidence location. Distinguish passed, failed, skipped and unexecuted checks.
+6. For durable work, preserve the revision and working-tree state, governing criteria, affected
+   paths, unresolved decisions, and next eligible action in existing artifacts.
+
+Continue authorized work while prerequisites are met, including across skills and increments. Stop
+dependent work for missing approval, a consequential decision, or a material blocker. Continue
+independent work when in scope. Reuse a skill's guidance once loaded and reuse checks with matching
+inputs and environment. Reopen a completed decision or verification when evidence changes or project
+policy requires it. Skill references and suggestions do not establish a fixed sequence.
+
+On resumption, confirm the authorized scope and compare the current working tree, affected
+artifacts, and relevant check inputs with the latest handoff or plan. Continue from the next
+eligible item and preserve unrelated edits. For a small task, work from the relevant artifact or
+user request without creating extra records.
+
+## Verification evidence
+
+For consequential checks, record the command, expected and observed outcome or exit, environment and
+dependency versions when relevant, and the source revision with any material working-tree changes.
+Link to raw evidence when available. Distinguish automated results, agent inspection, human
+observations and device or hardware measurements where that affects confidence.
+
+| Status  | Meaning                                                                                           |
+| ------- | ------------------------------------------------------------------------------------------------- |
+| Passed  | Observed result meets the check's criterion, including an expected nonzero exit where applicable. |
+| Failed  | Observed result conflicts with the criterion or an unexpected command error remains.              |
+| Blocked | A required prerequisite, environment, permission, or observer is unavailable.                     |
+| Not run | The check was outside the selected scope or otherwise left unexecuted. Record why.                |
+
+When evidence is partial, list observed subchecks and the conditions still needed for the overall
+criterion. A smoke check or feasibility result establishes only the behavior it observed. For
+artifact edits, inspect the diff and verify affected content, document structure, filenames and
+anchors. Use existing checks where relevant.
 
 Bundled scripts and assets are optional resources: select them only when the task calls for that
 operation or deliverable. A script can remain independent of its future caller, including a Git
@@ -108,10 +139,9 @@ needed for the current task.
   ticket to its parent task and existing requirements, identify prerequisites by ID, and give each
   outcome its own observable checks. Update existing tickets in place only with authorization. These
   Markdown artifacts work with independent skill invocations and ordinary editors.
-- Use `pending`, `in-progress`, `blocked`, `implemented`, and `verified` where useful. An
-  implementation outcome can be recorded before verification. Mark it verified only with observable
-  evidence. Record exact revisions, commands, and passed, failed, skipped or unexecuted checks.
-  Identify blockers and the next resumable action.
+- Use `pending`, `in-progress`, `blocked`, `implemented`, and `verified` where useful. Mark a ticket
+  verified when its required checks have passed with observable evidence. Record blockers and the
+  next resumable action using the [verification evidence convention](#verification-evidence).
 - Local ticket operations have no tracker side effects. External issue creation, updates, and
   synchronization require separate explicit authorization and a supported integration.
 

@@ -22,20 +22,15 @@ regressions and missing verification.
 
 ## Engineering workflow
 
-Start with the skill that matches the requested outcome. Reuse approved decisions and criteria where
-they exist. A small change can go straight to implementation and verification.
+Start with the skill that matches the outcome. Reuse approved requirements and decisions, and add
+design, planning, or review when the change needs them. A small change can go straight to
+implementation and verification.
 
-```mermaid
-flowchart LR
-    S["Scope · clarify-requirements / write-spec"] --> P["Plan · plan-work"]
-    S -. "Design when needed" .-> A["Decide · design-system"]
-    A --> P
-    P --> I["Implement · implement"]
-    I --> V["Verify · test-code / review-code"]
-    V --> R["Release · release-software"]
-    V -->|Defect| D["Diagnose · debug"]
-    D -->|Authorized fix| V
-```
+For a new product, `bootstrap-project` establishes a runnable foundation in the intended product
+location. `implement` extends that foundation in verifiable increments. Use `prototype` for a
+bounded experiment when a material technical uncertainty requires evidence. Continue through the
+approved scope and reuse applicable decisions and checks when resuming an interrupted task.
+[Context selection and verification](docs/context-architecture.md#context-selection)
 
 ## Skill catalog
 
@@ -45,16 +40,16 @@ flowchart LR
 
 **Development version:** `0.1.0`
 
-**Inventory:** 21 skills · 6 categories · 77 references · 8 assets · 1 script · 144 evaluation cases.
+**Inventory:** 23 skills · 6 categories · 79 references · 8 assets · 1 script · 159 evaluation cases.
 
 | Category | Skills |
 | --- | --- |
-| Software Engineering | [`implement`](skills/software-engineering/implement/SKILL.md) · [`review-code`](skills/software-engineering/review-code/SKILL.md) · [`refactor-code`](skills/software-engineering/refactor-code/SKILL.md) |
+| Software Engineering | [`implement`](skills/software-engineering/implement/SKILL.md) · [`prototype`](skills/software-engineering/prototype/SKILL.md) · [`review-code`](skills/software-engineering/review-code/SKILL.md) · [`refactor-code`](skills/software-engineering/refactor-code/SKILL.md) |
 | Software Architecture | [`design-system`](skills/software-architecture/design-system/SKILL.md) · [`review-architecture`](skills/software-architecture/review-architecture/SKILL.md) |
 | Bug Fixing and Reliability | [`debug`](skills/bug-fixing-and-reliability/debug/SKILL.md) · [`analyze-performance`](skills/bug-fixing-and-reliability/analyze-performance/SKILL.md) · [`analyze-incident`](skills/bug-fixing-and-reliability/analyze-incident/SKILL.md) |
 | Testing and Quality Assurance | [`test-code`](skills/testing-and-quality-assurance/test-code/SKILL.md) · [`review-security`](skills/testing-and-quality-assurance/review-security/SKILL.md) |
 | Software Delivery | [`maintain-build`](skills/software-delivery/maintain-build/SKILL.md) · [`maintain-containers`](skills/software-delivery/maintain-containers/SKILL.md) · [`manage-ci-cd`](skills/software-delivery/manage-ci-cd/SKILL.md) · [`manage-git`](skills/software-delivery/manage-git/SKILL.md) · [`release-software`](skills/software-delivery/release-software/SKILL.md) · [`deploy`](skills/software-delivery/deploy/SKILL.md) |
-| Engineering Productivity | [`clarify-requirements`](skills/engineering-productivity/clarify-requirements/SKILL.md) · [`write-spec`](skills/engineering-productivity/write-spec/SKILL.md) · [`plan-work`](skills/engineering-productivity/plan-work/SKILL.md) · [`write-docs`](skills/engineering-productivity/write-docs/SKILL.md) · [`handoff`](skills/engineering-productivity/handoff/SKILL.md) |
+| Engineering Productivity | [`clarify-requirements`](skills/engineering-productivity/clarify-requirements/SKILL.md) · [`write-spec`](skills/engineering-productivity/write-spec/SKILL.md) · [`plan-work`](skills/engineering-productivity/plan-work/SKILL.md) · [`bootstrap-project`](skills/engineering-productivity/bootstrap-project/SKILL.md) · [`write-docs`](skills/engineering-productivity/write-docs/SKILL.md) · [`handoff`](skills/engineering-productivity/handoff/SKILL.md) |
 
 <!-- END GENERATED SKILL CATALOG -->
 

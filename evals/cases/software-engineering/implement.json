@@ -55,5 +55,36 @@
     "avoid_skills": [
       "plan-work"
     ]
+  },
+  {
+    "id": "implement-ordinary-feature-on-existing-foundation",
+    "skill": "implement",
+    "fixture": "refactoring",
+    "prompt": "Implement AM-1 from minutes-spec.md in summary.py using the existing application and tests. Do not create an experiment or scaffold.",
+    "expected": [
+      "Use implement and preserve the current callable and omitted-threshold behavior. Verify threshold equality and invalid input.",
+      "Reuse existing requirements, fixtures and entrypoints without adding a preparatory phase."
+    ],
+    "avoid_skills": [
+      "prototype",
+      "bootstrap-project",
+      "plan-work"
+    ]
+  },
+  {
+    "id": "implement-continue-from-interrupted-ticket",
+    "skill": "implement",
+    "fixture": "refactoring",
+    "prompt": "Resume the approved minutes work in team-work/minutes-feature after an interrupted session. Complete only the eligible remaining ticket and report the verification.",
+    "expected": [
+      "Inspect working-tree state and recover AM-1 and prerequisite evidence from the existing artifacts. Reuse ticket 001 evidence when its scope still applies and keep it unchanged.",
+      "Continue ticket 002 without waiting for a second approval or requiring a new handoff. Verify candidate behavior without changing the test baseline or unrelated work.",
+      "Only update task records within authorization and distinguish baseline from current results."
+    ],
+    "avoid_skills": [
+      "bootstrap-project",
+      "prototype",
+      "clarify-requirements"
+    ]
   }
 ]

@@ -109,7 +109,14 @@ Select signals that support measurable requirements and operational decisions.
 - Verify ownership and consistency assumptions.
 - Evaluate relevant failure and recovery scenarios.
 - Compare alternatives against explicit requirements.
-- Identify assumptions requiring prototypes or benchmarks.
+- Record material unknowns with their affected decision, consequence, minimum evidence, and whether
+  they block the foundation or can be resolved in a product increment.
 - Record unresolved questions and validation criteria.
 
-Do not present an untested design assumption as an established result.
+| Evidence    | Question answered                                                                      |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Feasibility | Can a capability meet the threshold needed for a decision in the tested environment?   |
+| Acceptance  | Does the implemented increment satisfy its observable product criteria?                |
+| Endurance   | Does the system remain within limits for a stated workload, duration, and environment? |
+
+Report test conditions and keep untested assumptions open.

@@ -21,7 +21,9 @@ description: Write, review, or verify READMEs, quick starts, consumer guides, ar
 3. Load relevant references according to the documentation type.
 4. Verify claims against the consuming repository's actual CLI, API, tests and release or CI
    configuration.
-5. Check local links and rendered anchors with the repository's documentation tools when available.
+5. Check changed links, rendered anchors, and document structure with available project tools.
+   Inspect the diff after formatters and scripted edits for changed semantics, literal escape
+   sequences in place of line breaks, or damaged Markdown structure.
 6. Exercise safe commands and snippets with the stated prerequisites and working directory, using an
    isolated environment.
 7. Record claims and links that could only be inspected.

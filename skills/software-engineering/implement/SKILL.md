@@ -16,24 +16,34 @@ description: Implement an approved feature or intentional change to software beh
    conventions.
 3. Load only references whose technology and stated concern match the change. Inspect relevant
    callers, tests, generated inputs, and runtime constraints before choosing an approach.
-4. Resolve material gaps or conflicts between the specification, existing behavior, and tests before
-   editing. Establish a baseline and choose the smallest change that meets the acceptance criteria.
-   Identify focused checks for new behavior and affected existing callers.
+4. Resolve material gaps or conflicts before dependent edits. Establish or reuse the relevant
+   baseline and choose the smallest change that meets the acceptance criteria. If a new product
+   lacks a runnable foundation, use `bootstrap-project` when available and in scope. Consider
+   `prototype` only for a material unknown that existing evidence or ordinary checks cannot resolve.
 5. Implement through the normal entrypoints in small, verifiable steps. Reuse existing contracts,
    types, and control flow. Account for applicable failure paths, existing data, and compatibility.
    Keep dependency, build, and unrelated changes outside the edit scope unless authorized.
-6. Inspect the final diff and verify each relevant acceptance criterion and preserved contract at
-   the same boundaries. Run existing targeted checks on supported versions and expand coverage where
-   affected callers warrant it. Distinguish regressions, baseline failures, and unverified
-   conditions.
+6. Inspect the diff and verify each increment against its criteria and preserved contracts. Run
+   existing targeted checks on supported versions and expand coverage as required by project policy
+   and risk. For changed text, check structure, line breaks, and links where applicable. Interpret
+   exit codes against the expected behavior and distinguish regressions, baseline failures, and
+   missing evidence.
 
 Work directly from approved criteria and relevant architecture decisions when they exist. For small
 changes, verify the agreed behavior directly without creating a separate specification, design, or
 plan.
 
-For a selected local ticket, verify its parent, approved scope, acceptance criteria, dependencies,
-and constraints before edits. Report blocked prerequisites without implementing downstream work.
-Record actual changes and unresolved issues in the ticket only with workspace edit authorization.
+On resumption, check the current revision and working tree against the relevant plan, ticket, or
+handoff. Reuse completed work and evidence that still applies. For each selected ticket, confirm its
+parent, authorized scope, criteria and prerequisites. Keep dependent work blocked where evidence or
+approval is missing, and continue independent work within the approved scope. Record actual changes,
+verification and remaining work in existing artifacts when their updates are authorized.
+
+Use an available complementary skill only for a distinct unresolved need. For example, use
+`test-code` for a test-design gap or `review-security` for an authorized security assessment. Apply
+the useful guidance within the increment and reuse checks whose inputs remain valid. Continue
+through approved increments without separate prompts for routine steps. Honor stop requests and
+scope, tool, or approval boundaries. Reopen completed work when new evidence changes its result.
 
 ## Reference selection
 

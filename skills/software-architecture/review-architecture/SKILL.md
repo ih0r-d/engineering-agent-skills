@@ -1,6 +1,6 @@
 ---
 name: review-architecture
-description: Assess existing software architecture against requirements, quality attributes, and operational constraints. Use for architecture audits, component boundaries, coupling, data ownership, scalability, reliability, and architectural risk assessment.
+description: Audit existing software architecture and architectural risks. Use to trace approved requirements, specifications, and ADRs to component boundaries, data ownership, coupling, scalability, reliability, and operational constraints.
 ---
 
 # Review Architecture
@@ -23,11 +23,16 @@ Assess existing architectural structures, decisions, dependencies, and system-wi
    configuration, and integration contracts. Follow explicit technology requirements first, then
    establish applicable platform and framework versions from the available evidence. Use the review
    checklist and project conventions where technology evidence or specialized guidance is missing.
-3. Compare documented architecture with observable implementation and deployment behavior.
+3. Trace each changed or disputed requirement through the normative specification and acceptance
+   criteria, architecture, and active ADRs. Check exact clauses as well as summaries and linked
+   decisions. Compare those claims with observable implementation and deployment behavior where
+   available. Verify relevant filenames and anchors. Report conflicts without silently resolving
+   them.
 4. Identify component responsibilities, dependencies, data ownership, and trust boundaries.
 5. Load relevant review guidance according to the affected quality attributes.
-6. Evaluate architectural risks, failure propagation, compatibility, operational complexity, and
-   maintainability.
+6. Evaluate relevant architectural risks and identify the minimum evidence needed for unresolved
+   assumptions. Distinguish foundation blockers from risks that can be checked in an increment.
+   Recommend a feasibility experiment when a material uncertainty cannot be resolved more cheaply.
 7. Distinguish confirmed architectural defects from assumptions and improvement opportunities.
 8. Prioritize findings by impact, likelihood, and evidence.
 9. Recommend proportionate mitigations and practical verification steps.
@@ -56,9 +61,9 @@ Summarize the reviewed architecture, scope, and available evidence.
 
 For each actionable finding, report:
 
-- Severity and architectural location.
-- Affected requirement or quality attribute.
-- Supporting evidence.
+- Severity and exact file and line, section, or requirement ID for each relevant source.
+- Affected requirement or quality attribute and supporting evidence, including both sides of a
+  conflict.
 - Failure scenario or practical impact.
 - Recommended mitigation and trade-offs.
 - Verification criteria.

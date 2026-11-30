@@ -94,5 +94,20 @@
     "avoid_skills": [
       "implement"
     ]
+  },
+  {
+    "id": "plan-dependency-gate-consistency",
+    "skill": "plan-work",
+    "fixture": null,
+    "prompt": "Check this delivery plan without editing files. D1 updates the document importer and D2 updates media thumbnails. D3 verifies the existing retention contract before D1 can start. The graph currently has D3 → D2. D1 and D2 otherwise have no dependencies.",
+    "expected": [
+      "Identify that the gate is attached to the wrong outcome and propose D3 → D1 while leaving D2 independent.",
+      "Keep IDs stable, check dependency direction, missing nodes and cycles, and state how prose, tickets and graph should stay consistent."
+    ],
+    "avoid_skills": [
+      "implement",
+      "bootstrap-project",
+      "prototype"
+    ]
   }
 ]

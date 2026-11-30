@@ -8,18 +8,21 @@ description: Plan implementation or decompose an approved engineering objective 
 ## Workflow
 
 1. Identify the approved outcome, scope, constraints, and acceptance criteria. Reuse existing
-   requirements and plans. Inspect relevant callers, contracts, tests, and configuration when
-   available. Honor explicit technology constraints and record unknowns.
+   requirements, design decisions and existing plans. Inspect relevant callers, contracts, tests,
+   and configuration when available. Surface only consequential unknowns and conflicts.
 2. For a scoped implementation plan, identify the smallest viable change, affected boundaries, and
    dependencies. Compare options where they materially affect risk or complexity. Name files only
    where evidence supports them.
 3. For work decomposition, split the objective into cohesive deliverables, each with scope,
-   prerequisites, acceptance criteria, and its own verification. Prefer vertical slices when they
-   reduce integration risk. Keep discovery distinct from implementation commitments.
+   prerequisites, acceptance criteria, and its own verification. Reuse an existing foundation. When
+   one is missing, plan a runnable foundation in the intended product location and build on it
+   through usable increments. Add a feasibility gate only for an explicit material uncertainty and
+   link it to the decision or increment it affects.
 4. Order the work by dependency, compatibility, and rollout needs. Identify parallelizable work,
    integration checkpoints, baseline and incremental checks, and recovery steps where relevant.
-5. Verify that the plan covers the accepted scope without duplication, hidden dependencies, or
-   unsupported estimates. Identify unresolved prerequisites and decisions that block execution.
+5. Check that each prerequisite ID exists, precedes its dependent, and matches any ticket, prose,
+   and graph representations. Check for cycles and verify that each criterion or gate belongs to the
+   increment it governs. Review changed artifacts and links and identify blocked prerequisites.
 
 Map each planned outcome and verification step to an approved criterion or governing contract. Use
 the project’s existing identifiers and treat undecided design choices as prerequisites only when

@@ -1,25 +1,33 @@
 ---
 name: design-system
-description: Design software architecture, define API contracts, or evaluate and record an architecture decision. Use for proposed component boundaries, data ownership, system trade-offs, consumer compatibility, and ADRs.
+description: Design software architecture, product interfaces, or developer-facing contracts. Use for component boundaries, data ownership, UI and interaction design, API, CLI and SDK ergonomics, and architecture decisions and ADRs.
 ---
 
 # Design System
 
 ## Workflow
 
-1. Identify the requested deliverable, stakeholders, requirements, current constraints, and decision
-   authority. Record assumptions and missing workload or operational evidence.
+1. Start with confirmed requirements and design decisions. Identify the deliverable, affected users
+   and workflows, target platforms or interfaces, and decision authority. Ask only about gaps that
+   materially affect the design.
 2. Establish component and data ownership, external interfaces, and deployment boundaries. Follow
-   explicit user technology requirements and inspect relevant design documents, manifests,
-   dependencies, and configuration for the technology and version in scope. Use generic design
-   criteria and project conventions where specialized evidence or guidance is missing.
+   explicit technology constraints and reuse the existing product foundation. For a new product,
+   identify the minimum runnable foundation the first usable increment will build on. For an
+   interface-only change, focus on affected interactions and contracts.
 3. Use only references relevant to the deliverable and evidenced technology. Compare viable
    alternatives against the same requirements, including the current approach where applicable.
 4. Evaluate relevant quality attributes, failure propagation and recovery, compatibility and
    migration, ownership of invariants, and operational cost. Prefer the simplest option that meets
    the requirements.
 5. Validate the design against representative interactions, failure scenarios, and measurable
-   criteria. Distinguish proposed changes from decisions accepted by authorized stakeholders.
+   criteria. Identify any material uncertainty, its consequence, and the minimum evidence needed.
+   Distinguish decisions that block the foundation from risks resolvable during feature delivery.
+   When cheaper evidence cannot answer the question, recommend a bounded experiment. Use `prototype`
+   if the experiment is authorized and the skill is available. Keep feasibility evidence, feature
+   acceptance, and endurance validation separate.
+6. For authorized document edits, trace changes to governing requirements and ADRs. Review the diff
+   and verify changed links against actual filenames and rendered anchors, including moved or
+   superseded ADRs. Record decisions as accepted only with evidence of approval.
 
 Reuse accepted specifications and architecture decisions. Document new design decisions when the
 requested change has material trade-offs and show which constraints and acceptance criteria the
@@ -30,14 +38,18 @@ trade-offs, and verification requirements there or link the project’s existing
 
 ## Deliverables and references
 
-| Deliverable           | Guidance and observable output                                                                                                                                                                                                                                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| System proposal       | Use the [design checklist](references/design-checklist.md) for alternatives, consistency, failure scenarios, or quality attributes. Use the [system design template](assets/system-design-template.md) for a structured deliverable. Provide boundaries, responsibilities, interactions, data flows, trade-offs, and validation criteria. |
-| API or event contract | Use [API contracts](references/api-contracts.md) for schemas, errors, compatibility, idempotency or other interface semantics. Define consumer-visible operations, authorization, examples and migration behavior.                                                                                                                        |
-| Architecture decision | Use the [ADR guide](references/adr-guide.md) for comparison, decision status or supersession, and the [ADR template](assets/adr-template.md) if an ADR is requested. Record drivers, alternatives, rationale, consequences and revisit criteria. Preserve historical decisions and follow the project's ADR convention.                   |
+| Deliverable           | Guidance and observable output                                                                                                                                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| System proposal       | Use the [design checklist](references/design-checklist.md) for system-level alternatives, consistency, failure scenarios, or quality attributes. Use the [system design template](assets/system-design-template.md) for a requested structured system design. Cover boundaries, interactions, data flows, trade-offs, and validation criteria. |
+| API or event contract | Use [API contracts](references/api-contracts.md) for schemas, errors, compatibility, idempotency or other interface semantics. Define consumer-visible operations, authorization, examples and migration behavior.                                                                                                                             |
+| User interface        | Use [UI and interaction design](references/ui-and-interaction.md) for desktop, web or mobile user flows, visual references, interaction states and accessibility. Use only the platform guidance that applies.                                                                                                                                 |
+| Developer experience  | Use [Developer experience](references/developer-experience.md) for CLI and SDK/library design, API integration ergonomics, or development and onboarding workflows. Read API contracts as well only when contract semantics are in scope.                                                                                                      |
+| Architecture decision | Use the [ADR guide](references/adr-guide.md) for comparison, decision status or supersession, and the [ADR template](assets/adr-template.md) if an ADR is requested. Record drivers, alternatives, rationale, consequences and revisit criteria. Preserve historical decisions and follow the project's ADR convention.                        |
 
 Use [Java design trade-offs](references/java/design-tradeoffs.md) only when a design decision
-depends on Java subtype contracts, patterns, or Stream semantics.
+depends on Java subtype contracts, patterns, or Stream semantics. For products with multiple
+surfaces, combine the applicable references. Reuse relevant material already in context. Apply
+general design criteria when no specialized reference fits.
 
 ## Boundaries
 

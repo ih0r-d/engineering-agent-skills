@@ -23,6 +23,20 @@ intercept every command.
 Test the exact supported interpreter and utility implementation for a portability claim. Keep full
 fixture output locally and report the smallest reproduced behavior.
 
+## Interpreting command status
+
+- A no-match search can return `1` as its documented empty result. Confirm that the input existed
+  and the empty result was expected. A search error needs its own diagnosis.
+- `git diff --no-index` returns `1` when the paths differ. That is evidence of a difference. If the
+  check requires identical content, it failed. Inspect diagnostics to distinguish tool errors.
+- A failed `git rev-parse --verify HEAD` can be expected in a new repository after independently
+  confirming that `HEAD` points to a branch with no commit. Record the branch and working-tree
+  state. Mark checks requiring a committed baseline blocked or use an authorized alternative.
+- Capture each check's exit status before later commands overwrite it. Preserve pipeline failures
+  through the appropriate shell behavior or by running dependent steps individually.
+
 References. [ShellCheck](https://github.com/koalaman/shellcheck),
 [shfmt](https://github.com/mvdan/sh),
-[Bash pipelines](https://www.gnu.org/software/bash/manual/html_node/Pipelines.html)
+[Bash pipelines](https://www.gnu.org/software/bash/manual/html_node/Pipelines.html),
+[Git diff](https://git-scm.com/docs/git-diff),
+[Git symbolic-ref](https://git-scm.com/docs/git-symbolic-ref)

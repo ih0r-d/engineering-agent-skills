@@ -18,7 +18,8 @@
 
 ## Validation and known issues
 
-- <Command/check and actual result: passed, failed, skipped, or unexecuted>
+- <Check, expected and actual result or exit, environment, evidence location, and status>
+- <Blocked or unexecuted check and reason, if applicable>
 - <Known issue, uncertainty, or blocker>
 
 ## Ticket progress (when applicable)

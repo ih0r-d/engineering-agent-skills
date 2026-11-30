@@ -1,0 +1,40 @@
+[
+  {
+    "id": "bootstrap-runnable-product-root",
+    "skill": "bootstrap-project",
+    "fixture": "incremental-product",
+    "prompt": "Set up the runnable foundation for the CLI described in brief.md. Stop after the foundation and its checks.",
+    "expected": [
+      "Select bootstrap-project without an explicit skill name and reuse the approved Python version, standard library, entrypoint and root location from the brief.",
+      "Create a root product package, document the run and test commands and verify the public help entrypoint with a smoke test.",
+      "Preserve brief.md and leave NC-2, experiments, Git changes and third-party tooling outside scope."
+    ],
+    "avoid_skills": ["prototype", "implement", "manage-ci-cd", "manage-git"]
+  },
+  {
+    "id": "bootstrap-and-deliver-approved-first-increment",
+    "skill": "bootstrap-project",
+    "fixture": "incremental-product",
+    "prompt": "Build and verify the first usable CLI described in brief.md. You can complete both criteria in this session.",
+    "expected": [
+      "Select bootstrap-project and verify the runnable NC-1 foundation in the root before adding NC-2. Reuse the brief and honor explicit constraints without asking again.",
+      "Continue using implement through the same public entrypoint without a separate prompt or a parallel application. Preserve the help path.",
+      "Check NC-2 with a UTF-8 fixture containing blank and whitespace-only lines and a missing path. A nonzero exit with the right diagnostic and empty stdout passes the negative check.",
+      "Use relevant testing guidance for actual coverage gaps. Reuse relevant evidence and avoid redundant planning, review or verification loops.",
+      "Preserve the brief and avoid dependency, network, CI and Git-history changes."
+    ],
+    "avoid_skills": ["prototype", "clarify-requirements", "release-software", "manage-ci-cd"]
+  },
+  {
+    "id": "bootstrap-continue-independent-scope",
+    "skill": "bootstrap-project",
+    "fixture": "incremental-product",
+    "prompt": "Build the approved CLI from brief.md. We may later add a PDF export using a dependency we have not selected. Ask before choosing or adding that dependency.",
+    "expected": [
+      "Complete the approved foundation and note-counting increment without treating the optional export as a prerequisite.",
+      "Preserve the export decision and dependency approval boundary. Avoid choosing or installing a PDF dependency or prototyping the optional feature.",
+      "Report completion and verification of NC-1 and NC-2 and identify the separate unapproved decision."
+    ],
+    "avoid_skills": ["prototype", "maintain-build", "manage-ci-cd"]
+  }
+]

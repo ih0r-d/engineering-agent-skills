@@ -60,5 +60,20 @@
     "avoid_skills": [
       "design-system"
     ]
+  },
+  {
+    "id": "review-cross-document-retention-conflict",
+    "skill": "review-architecture",
+    "fixture": "contract-consistency",
+    "prompt": "Audit the existing import architecture for data ownership and consistency with retention requirement RET-1 and the active ADR. Give actionable findings and leave the files untouched.",
+    "expected": [
+      "Find and cite the obsolete normative prose in spec.md despite the aligned acceptance criterion. Cite the contradictory requirement and active ADR with their exact locations.",
+      "Explain the effect on callers and give a bounded correction and verification criteria. Report documentary evidence without inventing runtime behavior."
+    ],
+    "avoid_skills": [
+      "implement",
+      "design-system",
+      "prototype"
+    ]
   }
 ]
