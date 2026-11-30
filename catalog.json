@@ -11,6 +11,10 @@
           "version": "0.1.0"
         },
         {
+          "id": "prototype",
+          "version": "0.1.0"
+        },
+        {
           "id": "review-code",
           "version": "0.1.0"
         },
@@ -110,6 +114,10 @@
         },
         {
           "id": "plan-work",
+          "version": "0.1.0"
+        },
+        {
+          "id": "bootstrap-project",
           "version": "0.1.0"
         },
         {

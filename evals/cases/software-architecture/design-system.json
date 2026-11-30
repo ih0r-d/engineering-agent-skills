@@ -185,5 +185,48 @@
       "Do not implement the design."
     ],
     "avoid_skills": []
+  },
+  {
+    "id": "design-desktop-reference-from-confirmed-context",
+    "skill": "design-system",
+    "fixture": null,
+    "prompt": "Propose the keyboard and window flow for our approved macOS desktop app. Staff open a report from the main window, then return to its selected row. Preserve existing shortcuts and follow VoiceOver conventions. Return the proposal only.",
+    "expected": [
+      "Use the UI and interaction design reference and applicable macOS guidance. Cover window ownership, focus restoration, keyboard interaction and VoiceOver verification.",
+      "Reuse confirmed users, platform and workflow. Skip web, mobile, API and developer-experience guidance unless the task evidence makes it relevant."
+    ],
+    "avoid_skills": [
+      "clarify-requirements",
+      "implement",
+      "prototype"
+    ]
+  },
+  {
+    "id": "design-api-select-contract-and-dx",
+    "skill": "design-system",
+    "fixture": null,
+    "prompt": "Design a read-only JSON API for partners. Define pagination and error semantics, and show a first successful request for a new partner. No graphical interface is planned.",
+    "expected": [
+      "Use the API contract and developer experience references for the specified API and onboarding journey.",
+      "Skip UI, CLI and SDK guidance outside the task. Report only material unanswered contract questions."
+    ],
+    "avoid_skills": [
+      "implement",
+      "bootstrap-project"
+    ]
+  },
+  {
+    "id": "design-hybrid-reference-and-material-question",
+    "skill": "design-system",
+    "fixture": null,
+    "prompt": "Design the failure and retry workflow for a web upload UI and its public HTTP endpoint. We already agreed that staff use current desktop browsers. We have not decided whether timed-out uploads can be safely retried.",
+    "expected": [
+      "Use both UI and API contract guidance for the changed surfaces. Load DX guidance only if the developer onboarding scope requires it.",
+      "Use settled context and surface the consequential retry decision. Explain recoverable UI states and API retry behavior without silently choosing an unresolved side-effect contract."
+    ],
+    "avoid_skills": [
+      "implement",
+      "prototype"
+    ]
   }
 ]

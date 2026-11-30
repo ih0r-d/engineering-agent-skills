@@ -5,3 +5,6 @@ __pycache__/
 /.cache/
 /.eval-results/
 /dist/
+.DS_Store
+/BACKLOG.md
+/TEST-SCENARIO.md

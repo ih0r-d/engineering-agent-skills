@@ -23,7 +23,8 @@
   names, and unrelated existing files.
 - Use `tickets/001-<task-slug>.md` or the project's naming convention. Allocate new IDs without
   renumbering existing work. Preserve authoritative specifications by reference.
-- Record prerequisite IDs and evidence needed to unblock them. Check for dependency cycles. Identify
-  parallel work only when scopes and verification boundaries are independent.
+- Compare prerequisite IDs between ticket files and the plan or graph. Verify each gate belongs to
+  the outcome it protects, each ID resolves, and the resulting order is acyclic. Identify parallel
+  work only when scopes and verification boundaries are independent.
 - Record a ticket as `verified` only when observed evidence meets its acceptance criteria. Preserve
   existing status unless authorized to update it. Avoid storing secrets or deleting artifacts.

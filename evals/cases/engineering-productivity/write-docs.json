@@ -49,5 +49,19 @@
     "avoid_skills": [
       "implement"
     ]
+  },
+  {
+    "id": "docs-verify-adr-path-and-formatting",
+    "skill": "write-docs",
+    "fixture": "contract-consistency",
+    "prompt": "Review architecture.md after a formatting script ran. A prior note recorded the ADR link as adr/001-retention.md#decision, but the actual target may differ. Return findings only.",
+    "expected": [
+      "Inspect actual Markdown structure and rendered headings. Resolve the current relative link to the existing ADR filename and anchor before reporting.",
+      "Identify the literal backslash-n sequences in the architecture document and the broken prior link if it were used. Preserve files and give a targeted correction."
+    ],
+    "avoid_skills": [
+      "implement",
+      "prototype"
+    ]
   }
 ]

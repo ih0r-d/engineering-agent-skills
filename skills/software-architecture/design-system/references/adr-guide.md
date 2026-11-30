@@ -48,3 +48,6 @@ historical rationale to fit a later outcome.
 Identify measurable acceptance criteria, unresolved assumptions, migration or rollback
 considerations, and the evidence needed to revisit the decision. Distinguish planned checks from
 executed checks.
+
+For an added, renamed, or superseded ADR, resolve links from the referring documents to the actual
+filename and rendered section anchor. Use the project's documentation checker when available.

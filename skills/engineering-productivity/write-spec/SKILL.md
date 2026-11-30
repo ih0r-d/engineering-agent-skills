@@ -9,19 +9,21 @@ description: Draft, review, or update a software specification. Use for durable 
 
 1. Identify the requested document, its audience, and whether to draft, review, or update it.
    Inspect the project format, existing specification, authoritative requirements, interfaces, and
-   relevant tests.
+   relevant tests. Reuse confirmed product context and decision history. Ask only about gaps that
+   materially affect normative behavior, scope, or acceptance.
 2. Define the scope, actors, normative requirements, dependencies, exclusions, and constraints. Use
    the project's requirement identifiers and conventions. Follow explicit technology requirements
    and distinguish them from possible implementations.
 3. Tie each requirement to observable acceptance criteria. Cover relevant normal, boundary, failure,
    compatibility, and migration behavior. Specify workload and measurement conditions for quality
    targets. Keep unresolved decisions, proposed rules, and approved requirements distinct.
-4. Check that requirements and criteria agree with examples and known contracts. Flag
-   contradictions, missing evidence, and unresolved decisions that block implementation or
-   acceptance.
-5. For authorized document updates, revise the requested sections and affected criteria together.
-   Preserve unrelated requirements, identifiers, and decision history. Review the resulting diff and
-   report which decisions are approved or still open.
+4. Trace each affected decision through normative prose, acceptance criteria, examples, and relevant
+   contracts and ADRs. Search for obsolete wording as well as requirement IDs. Flag contradictions
+   with their exact locations and approval status.
+5. For authorized document updates, revise all affected normative clauses and criteria within scope.
+   Preserve unrelated requirements, stable identifiers and decision history. Check the diff, changed
+   links and anchors, and Markdown structure. Report any conflicting material outside scope and
+   decisions that are still open.
 
 Reuse the governing requirement identifiers and links when they exist. For each changed criterion,
 describe the result someone can observe. Use project conventions for traceability and avoid adding a

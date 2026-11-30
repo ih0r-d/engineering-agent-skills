@@ -24,11 +24,17 @@ description: Plan risk-based verification or write, review, and run unit, integr
 5. For authorized test changes, write focused assertions against the public result. In a test-first
    workflow, establish the expected failure before the correction. For regression coverage, show
    that the test detects the original defect where safely possible.
-6. Run applicable targeted tests and relevant broader checks. Report the commands, outcomes, tested
-   boundaries, and gaps. Connect strategy, coverage and test assertions to the risks they address.
+6. Run applicable targeted tests and relevant broader checks. Compare expected behavior with actual
+   assertions, output and exit status. An expected nonzero exit can satisfy a negative test. A zero
+   exit alone is insufficient when discovery, a pipeline, or cleanup may hide missing coverage or a
+   failed step. Record individual results and investigate unexpected statuses before reporting.
 
-Reuse requirement identifiers where available. Map each criterion to observed results and call out
-gaps or unexecuted checks. Prefer the repository’s current way of recording evidence.
+Map each criterion to observed results. Use the repository's existing evidence record and capture
+the command, status, revision or working-tree state, environment, and evidence location as needed to
+reproduce. Use Passed for satisfied checks, Failed for mismatches, Blocked for missing
+prerequisites, and Not run for other unexecuted checks. For partial evidence list the individual
+outcomes and the remaining conditions. Identify automated, agent inspection, human, or hardware
+evidence when it changes what the result establishes.
 
 For a selected ticket, verify the applicable acceptance criteria and preserve the exact commands and
 outcomes. With approval, record that evidence in the chosen workspace. Mark a ticket verified only

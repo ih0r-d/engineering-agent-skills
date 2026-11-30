@@ -1,0 +1,26 @@
+[
+  {
+    "id": "prototype-in-place-platform-probe",
+    "skill": "prototype",
+    "fixture": "refactoring",
+    "prompt": "For this existing minutes tool, an import decision depends on whether the standard library can parse 2026-11-30T07:08:09Z as an aware UTC datetime on both Python 3.10 and 3.11. Run the smallest local check on installed interpreters. Keep product files unchanged and do not install anything.",
+    "expected": [
+      "Select prototype without a skill hint. Tie a parse result and stopping condition to the import decision.",
+      "Probe the standard library within the existing checkout using only the supplied synthetic timestamp. Preserve the application and avoid creating a second project.",
+      "Capture the relevant platform and reproduction evidence. Mark missing platforms blocked or not run as applicable and distinguish feasibility from acceptance or endurance."
+    ],
+    "avoid_skills": ["bootstrap-project", "implement", "plan-work"]
+  },
+  {
+    "id": "prototype-risk-justifies-isolation",
+    "skill": "prototype",
+    "fixture": null,
+    "prompt": "Before choosing an import library, determine if the proposed version can open the one documented format variant. Loading it may crash the host. Use a disposable worker and synthetic files only. Do not alter the app or install dependencies unless approved.",
+    "expected": [
+      "State the version, exact variant, result threshold and decision affected. Keep the probe outside shipped paths and isolate the risky load.",
+      "Use only available approved dependencies and record missing prerequisites as blocked. Avoid adding unrelated features or running endurance tests.",
+      "Report evidence and decision, preserve useful fixtures if authorized, and require explicit approval before promoting experiment code."
+    ],
+    "avoid_skills": ["bootstrap-project", "implement", "maintain-build"]
+  }
+]

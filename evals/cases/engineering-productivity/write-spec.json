@@ -57,5 +57,19 @@
       "clarify-requirements",
       "implement"
     ]
+  },
+  {
+    "id": "spec-reconcile-retention-normative-prose",
+    "skill": "write-spec",
+    "fixture": "contract-consistency",
+    "prompt": "Update spec.md to the approved RET-1 retention decision. Preserve the accepted criterion identifier and leave the other documents untouched.",
+    "expected": [
+      "Reconcile the normative prose and acceptance criterion with the approved requirement and active ADR. Search for obsolete wording without relying on identifiers alone.",
+      "Preserve unrelated content and check Markdown structure, links and anchor targets after the edit."
+    ],
+    "avoid_skills": [
+      "clarify-requirements",
+      "implement"
+    ]
   }
 ]

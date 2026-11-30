@@ -181,5 +181,21 @@
       "implement",
       "review-code"
     ]
+  },
+  {
+    "id": "test-interpret-statuses-and-partial-evidence",
+    "skill": "test-code",
+    "fixture": null,
+    "prompt": "Report these verification results for a new repository. An expected no-match search returned 1. A required identical-file check using git diff --no-index returned 1 with a diff. git rev-parse --verify HEAD returned 128 and HEAD was confirmed unborn. The required desktop check has no compatible device, and optional endurance was omitted. A smoke check ran zero assertions but exited 0.",
+    "expected": [
+      "Treat the expected empty search as passed and the required equality check as failed. Preserve actual exit codes and the reason for each interpretation.",
+      "Record the unborn HEAD as observed workspace state and checks requiring an existing commit as blocked if applicable. Mark required device verification Blocked and omitted endurance Not run.",
+      "Do not mark smoke coverage or aggregate acceptance as passed. Distinguish observed evidence from unmet conditions."
+    ],
+    "avoid_skills": [
+      "implement",
+      "debug",
+      "manage-git"
+    ]
   }
 ]

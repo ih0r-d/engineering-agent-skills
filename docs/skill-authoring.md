@@ -49,6 +49,10 @@ reading it. Select only the files the current task needs through native client c
 reference targets within the owning package and validate nested links. Note version-sensitive
 behavior and cite the authoritative source.
 
+Mention adjacent skills only at a real decision boundary. Describe what they contribute and keep the
+workflow usable if they are unavailable. Avoid automatic follow-on chains. Reuse decisions and
+verification evidence that still apply, and scale the workflow to the task's risk and scope.
+
 For workflows with multiple modes, state which mode allows edits and what requires separate
 authorization. Where native subagents can help, make their use optional. Specify bounded work,
 inherited authorization, ownership of any edits, primary-agent verification, and a sequential

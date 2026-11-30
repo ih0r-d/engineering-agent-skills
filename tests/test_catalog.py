@@ -12,14 +12,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tooling"))
 import skills
 
 APPROVED_PUBLIC_CATALOG = {
-    "software-engineering": {"implement", "review-code", "refactor-code"},
+    "software-engineering": {"implement", "prototype", "review-code", "refactor-code"},
     "software-architecture": {"design-system", "review-architecture"},
     "bug-fixing-and-reliability": {"debug", "analyze-performance", "analyze-incident"},
     "testing-and-quality-assurance": {"test-code", "review-security"},
     "software-delivery": {
         "maintain-build", "maintain-containers", "manage-ci-cd", "manage-git", "release-software", "deploy",
     },
-    "engineering-productivity": {"clarify-requirements", "write-spec", "plan-work", "write-docs", "handoff"},
+    "engineering-productivity": {
+        "clarify-requirements", "write-spec", "plan-work", "bootstrap-project", "write-docs", "handoff",
+    },
 }
 
 
@@ -31,7 +33,7 @@ class CatalogTests(unittest.TestCase):
         })
 
     def test_repository_catalog_covers_filesystem(self) -> None:
-        self.assertEqual(21, len(skills.available_skills()))
+        self.assertEqual(23, len(skills.available_skills()))
         self.assertEqual([], skills.validate_catalog(
             skills.CATALOG, set(skills.available_skills()), skills.discover_skill_locations()))
 

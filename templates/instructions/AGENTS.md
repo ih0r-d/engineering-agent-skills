@@ -34,4 +34,6 @@ not present them as passing.
   conventions and authorization requirements.
 - Inspect relevant code and contracts first. Load additional documentation and skill resources only
   when needed.
+- Continue approved increments using relevant skills and existing artifacts. Respect scope and
+  approval boundaries and reuse evidence whose inputs still apply.
 - Report material changes, verification evidence, and remaining risks.

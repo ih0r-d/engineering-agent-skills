@@ -15,6 +15,13 @@ Agent Skills is an open format, not a guarantee that every client implements the
 resource-loading, or invocation behavior. Specification-compatible clients may use packages through
 their own documented paths, but they are not managed by this installer unless listed above.
 
+Check discovery, interactive completion, and successful invocation separately. For Codex, open a
+fresh session from the installed project's root and compare its `$` selector with the skills
+available in its prompt context. Where supported by the installed client, `codex debug prompt-input`
+can help check what the model sees. For Claude Code, compare project skill discovery with the `/`
+selector or an explicit `/skill-name`. Record the client version and working directory when these
+signals differ. [Manual verification](../evals/README.md#manual-skill-verification)
+
 ## Python installer
 
 The bundled installer requires Python 3.10+ and uses only the standard library. Run it from the
