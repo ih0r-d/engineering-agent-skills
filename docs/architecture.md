@@ -16,7 +16,7 @@ references, scripts, and assets. [Toolkit scope](../SCOPE.md) ·
 | `evals/`                     | Routing cases, fixtures, and manual behavior verification                        |
 | `docs/` and `templates/`     | Maintainer guidance and opt-in authoring examples                                |
 | `Taskfile.yml`               | Local commands for validation, versioning, and packaging                         |
-| `.github/workflows/`         | Hosted validation on Linux and macOS and manually dispatched release preparation |
+| `.github/workflows/`         | Required Ubuntu CI, optional manual macOS checks, and release workflows |
 
 ## Tooling ownership
 

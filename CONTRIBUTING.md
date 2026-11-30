@@ -59,9 +59,11 @@ exposed credential through its owner. [Gitleaks documentation](https://github.co
 dependency lock. Local tasks default to `.cache/uv` in the checkout and honor an explicit
 `UV_CACHE_DIR`. The first setup needs GitHub and PyPI access or locally available locked
 dependencies. With the maintainer tools and dependencies available, `UV_OFFLINE=1 task ci` runs the
-complete suite offline. Hosted CI runs installer regressions on Linux and macOS and verifies
-analyzer downloads by checksum. [Validator configuration](tooling/spec/pyproject.toml) ·
-[CI workflow](.github/workflows/validate.yml)
+complete suite offline. Hosted CI runs installer regressions on Ubuntu and verifies analyzer
+downloads by checksum. To check macOS compatibility, run **Check macOS compatibility** from the
+Actions tab once the workflow is available on the default branch. Its results are optional.
+[Validator configuration](tooling/spec/pyproject.toml) · [CI workflow](.github/workflows/validate.yml) ·
+[macOS workflow](.github/workflows/macos-compatibility.yml)
 
 The Taskfile is the local interface for checks and explicit packaging commands. GitHub Actions runs
 the shared checks and offline tests directly, including the packaging regression suite. Use
