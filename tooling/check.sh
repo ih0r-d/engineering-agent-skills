@@ -5,6 +5,11 @@ cd -- "$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 runner=(uv run --project tooling/spec --locked --no-python-downloads)
 
 case "${1:-}" in
+  platform)
+    python3 -B tooling/skills.py validate
+    python3 -B -m unittest discover -s tests -v
+    bash tooling/check.sh syntax
+    ;;
   syntax)
     for script in tooling/*.sh scripts/*.sh; do
       bash -n "$script"
@@ -26,7 +31,7 @@ case "${1:-}" in
       './*.md' './docs/**/*.md' './skills/**/*.md' './evals/**/*.md' './templates/**/*.md'
     ;;
   *)
-    printf 'Usage: bash tooling/check.sh {syntax|spec|quality|docs}\n' >&2
+    printf 'Usage: bash tooling/check.sh {platform|syntax|spec|quality|docs}\n' >&2
     exit 2
     ;;
 esac

@@ -8,6 +8,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -458,8 +459,7 @@ class GitHubProtocolTests(unittest.TestCase):
         jobs = [
             {"id": number, "run_id": 42, "head_sha": commit, "name": name,
              "status": "completed", "conclusion": "success"}
-            for number, name in enumerate(("validate (ubuntu-latest, 3.10)",
-                                          "validate (macos-latest, 3.13)", "static-checks"), start=1)
+            for number, name in enumerate(("validate (ubuntu-latest, 3.10)", "static-checks"), start=1)
         ]
 
         def check(runs, checks):
@@ -475,18 +475,23 @@ class GitHubProtocolTests(unittest.TestCase):
              "/actions/runs/42/attempts/2/jobs?per_page=100"],
             [entry.args[0] for entry in request.call_args_list],
         )
+        # An earlier workflow could fail overall because an optional job failed.
+        with check([run | {"conclusion": "failure"}], jobs):
+            self.remote.require_source_ci(commit)
         for runs in ([], [run | {"head_sha": "b" * 40}], [run | {"event": "pull_request"}],
                      [run | {"head_branch": "feature"}], [run | {"status": "in_progress"}],
-                     [run, run | {"id": 43, "run_number": 9, "conclusion": "failure"}]):
+                     [run, run | {"id": 43, "run_number": 9, "status": "in_progress"}]):
             with self.subTest(runs=runs), check(runs, jobs) as request:
                 with self.assertRaisesRegex(skills.SkillError, "Validate skills"):
                     self.remote.require_source_ci(commit)
                 request.assert_called_once()
-        for checks in (jobs[:1] + jobs[2:], [jobs[0], jobs[1] | {"conclusion": "skipped"}, jobs[2]],
-                       [jobs[0], jobs[1] | {"head_sha": "b" * 40}, jobs[2]]):
-            with self.subTest(checks=checks), check([run], checks):
-                with self.assertRaisesRegex(skills.SkillError, "macos-latest"):
-                    self.remote.require_source_ci(commit)
+        for required in jobs:
+            other = [job for job in jobs if job != required]
+            for checks in (other, other + [required | {"conclusion": "skipped"}],
+                           other + [required | {"head_sha": "b" * 40}]):
+                with self.subTest(required=required["name"], checks=checks), check([run], checks):
+                    with self.assertRaisesRegex(skills.SkillError, re.escape(required["name"])):
+                        self.remote.require_source_ci(commit)
         with patch.object(self.remote, "request", return_value={"total_count": 2, "workflow_runs": [run]}):
             with self.assertRaisesRegex(skills.SkillError, "Incomplete GitHub Actions listing"):
                 self.remote.require_source_ci(commit)

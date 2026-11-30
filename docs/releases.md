@@ -21,11 +21,11 @@ toolkit archive and checksums, and verifies the bundle before the protected
 `release-publication` environment gate. Reviewers approve that environment only after reviewing the
 run summary and generated release notes.
 
-Regular pull request and push CI run the Linux, macOS, and static jobs. Both release workflows run
-only on Ubuntu and consult GitHub Actions for the latest `validate.yml` push run on `main` for the
-exact source SHA. That run and all three required jobs in its latest attempt must succeed. Wait for
-pending CI or resolve failures before retrying. If a partial rerun lacks evidence for any required
-job, rerun all jobs in the source CI run. PR check results can refer to a different commit.
+Regular pull request and push CI run on Ubuntu. Both release workflows consult GitHub Actions for
+the latest `validate.yml` push run on `main` for the exact source SHA. The run must complete, and
+`validate (ubuntu-latest, 3.10)` and `static-checks` must succeed in its latest attempt. Wait for
+pending CI or resolve failures before retrying. If a partial rerun lacks evidence for either
+required job, rerun all jobs in the source CI run. PR check results can refer to a different commit.
 [GitHub workflow runs](https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-workflow) ·
 [GitHub workflow jobs](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt)
 
@@ -36,7 +36,10 @@ against their recorded sizes and digests before any retry upload. A conflicting 
 immutable release stops for maintainer review.
 
 Configure required reviewers on `release-publication`, restrict it to protected `main`, and keep
-branch protections and required validation checks enabled. Configure a `v*` tag ruleset to allow the
+branch protections enabled. In each applicable branch protection rule or ruleset, keep
+`validate (ubuntu-latest, 3.10)` and `static-checks` required and remove
+`validate (macos-latest, 3.13)` before merging the workflow change. Keep the manual
+`macOS compatibility` job optional. Configure a `v*` tag ruleset to allow the
 publication workflow token to create the annotated tag, while blocking tag updates and deletions.
 GitHub stores an annotated tag object separately from its tag reference; the workflow creates both,
 verifies the peeled commit, and reconciles a concurrent retry without moving an existing reference.
