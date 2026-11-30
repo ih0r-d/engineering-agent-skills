@@ -44,6 +44,10 @@ class ChangelogTests(unittest.TestCase):
         versioning.git("tag", "alpha/v0.1.0", self.move)
         (self.root / "README.md").write_text("Development notes\n")
         self.head = self.record("docs: later change")
+        (self.root / "README.md").write_text("Formatted development notes\n")
+        self.noise = self.record("chore: format Markdown")
+        (self.root / "README.md").write_text("Adjusted validation notes\n")
+        self.noise = self.record("ci: tune validation gate")
 
     def record(self, message: str) -> str:
         versioning.git("add", ".")
@@ -98,3 +102,7 @@ class ChangelogTests(unittest.TestCase):
         toolkit = changelog.render_changes(self.head, self.first)
         self.assertIn("later change", toolkit)
         self.assertNotIn("add alpha", toolkit)
+        public = changelog.render_changes(self.noise, self.first)
+        self.assertNotIn("format Markdown", public)
+        self.assertNotIn("tune validation gate", public)
+        self.assertNotIn("### Maintenance", public)

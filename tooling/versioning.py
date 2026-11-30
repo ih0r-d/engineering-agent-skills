@@ -1,6 +1,6 @@
 
 #!/usr/bin/env python3
-"""Manage toolkit and skill versions and compare local Git baselines."""
+"""Manage the unified toolkit release version and compare Git baselines."""
 
 from __future__ import annotations
 
@@ -31,25 +31,10 @@ def increment(version: str, kind: str) -> str:
 
 
 def bump_catalog(catalog: dict[str, Any], args: argparse.Namespace) -> list[tuple[str, str, str]]:
-    entries = {entry["id"]: entry for _, entry in skills.catalog_entries(catalog)}
-    if args.product:
-        targets = [(catalog["name"], catalog)]
-    else:
-        selected = list(entries) if args.all_skills else args.skill
-        if not selected or len(selected) != len(set(selected)):
-            raise skills.SkillError("Select at least one skill and specify each skill only once")
-        unknown = sorted(set(selected) - entries.keys())
-        if unknown:
-            raise skills.SkillError(f"Unknown skill IDs: {', '.join(unknown)}")
-        targets = [(name, entry) for name, entry in entries.items() if name in selected]
-
-    changes = []
-    for name, entry in targets:
-        before = entry["version"]
-        after = increment(before, args.increment)
-        changes.append((name, before, after))
-        entry["version"] = after
-    return changes
+    before = catalog["version"]
+    after = increment(before, args.increment)
+    catalog["version"] = after
+    return [(catalog["name"], before, after)]
 
 
 def apply_bump(args: argparse.Namespace) -> list[tuple[str, str, str]]:
@@ -132,7 +117,7 @@ def baseline_snapshot(revision: str) -> tuple[str, Snapshot]:
                 raise skills.SkillError(f"catalog skill {name!r} has no tracked SKILL.md at {path}")
             prefix = path + "/"
             files = {file[len(prefix):]: data for file, data in tree.items() if file.startswith(prefix)}
-            packages[name] = Package(path, entry["version"], files)
+            packages[name] = Package(path, entry.get("version", catalog["version"]), files)
     except skills.SkillError as error:
         raise skills.SkillError(f"Cannot read baseline {revision!r}: {error}") from error
     return commit, Snapshot(catalog, packages, (catalog_mode, catalog_bytes))
@@ -162,7 +147,7 @@ def working_snapshot(catalog: dict[str, Any]) -> Snapshot:
                 digest.update(f"blob {len(data)}\0".encode())
                 digest.update(data)
                 files[file.relative_to(directory).as_posix()] = (mode, digest.hexdigest())
-        packages[entry["id"]] = Package(path, entry["version"], files)
+        packages[entry["id"]] = Package(path, catalog["version"], files)
     return Snapshot(catalog, packages)
 
 
@@ -220,55 +205,22 @@ def released_toolkit_issues(baseline: Snapshot, current: Snapshot) -> list[str]:
     return issues
 
 
-def selected_baselines(values: list[str]) -> dict[str, str]:
-    result = {}
-    for value in values:
-        name, separator, revision = value.partition("=")
-        if not separator or not skills.valid_name(name) or not revision:
-            raise skills.SkillError(f"Expected --skill-base ID=REV, got {value!r}")
-        if name in result:
-            raise skills.SkillError(f"Choose only one released baseline for {name!r}")
-        result[name] = revision
-    return result
-
-
-def check_released(toolkit_base: str | None, skill_bases: dict[str, str], current: Snapshot) -> list[str]:
-    issues = []
-    revisions = list(skill_bases.values())
-    if toolkit_base is not None:
-        revisions.insert(0, toolkit_base)
-    baselines = {revision: baseline_snapshot(revision)[1] for revision in dict.fromkeys(revisions)}
-    if toolkit_base is not None:
-        issues.extend(f"{toolkit_base}: {issue}" for issue in released_toolkit_issues(baselines[toolkit_base], current))
-    for name, revision in sorted(skill_bases.items()):
-        if name not in current.packages:
-            issues.append(f"{name}: unknown skill in the candidate catalog")
-        elif name not in baselines[revision].packages:
-            issues.append(f"{name}: no skill in released baseline {revision!r}")
-        else:
-            issues.extend(f"{revision}: {issue}" for issue in released_skill_issues(
-                name, baselines[revision].packages[name], current.packages[name]))
-    return issues
+def check_released(toolkit_base: str, current: Snapshot) -> list[str]:
+    baseline = baseline_snapshot(toolkit_base)[1]
+    return [f"{toolkit_base}: {issue}" for issue in released_toolkit_issues(baseline, current)]
 
 
 def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("show", help="Print the current toolkit version")
-    commands.add_parser("list", help="List skill IDs and versions in catalog order")
     check = commands.add_parser("check", help="Validate catalog metadata and optionally check released baselines")
     check.add_argument("--rev", metavar="REV", help="Check a committed candidate instead of the working tree")
     check.add_argument("--toolkit-base", metavar="REV", help="Compare against an explicitly released toolkit revision")
-    check.add_argument("--skill-base", action="append", default=[], metavar="ID=REV",
-                       help="Compare one skill against its explicitly released revision. Repeat for multiple skills.")
     diff = commands.add_parser("diff", help="Compare a Git revision with the working tree")
     diff.add_argument("--base", required=True, metavar="REV")
     bump = commands.add_parser("bump", help="Increment explicitly selected versions")
     bump.add_argument("increment", choices=INCREMENTS)
-    targets = bump.add_mutually_exclusive_group(required=True)
-    targets.add_argument("--product", action="store_true", help="Increment only the toolkit version")
-    targets.add_argument("--skill", action="append", metavar="ID", help="Repeat to select several skills")
-    targets.add_argument("--all-skills", action="store_true", help="Increment every individual skill version")
     bump.add_argument("--dry-run", action="store_true")
     return parser
 
@@ -290,9 +242,6 @@ def main(argv: list[str] | None = None) -> int:
         catalog = candidate.catalog if candidate is not None else skills.read_catalog()
         if args.command == "show":
             print(catalog["version"])
-        elif args.command == "list":
-            for _, entry in skills.catalog_entries(catalog):
-                print(f"{entry['id']}\t{entry['version']}")
         else:
             if candidate is None:
                 validate_layout(catalog)
@@ -300,10 +249,9 @@ def main(argv: list[str] | None = None) -> int:
                 commit, baseline = baseline_snapshot(args.base)
                 print(json.dumps(compare(commit, baseline, working_snapshot(catalog)), indent=2))
             else:
-                skill_bases = selected_baselines(args.skill_base)
-                if args.toolkit_base is not None or skill_bases:
+                if args.toolkit_base is not None:
                     current = candidate if candidate is not None else working_snapshot(catalog)
-                    issues = check_released(args.toolkit_base, skill_bases, current)
+                    issues = check_released(args.toolkit_base, current)
                     if issues:
                         print("\n".join(f"FAIL: {issue}" for issue in issues), file=sys.stderr)
                         return 1

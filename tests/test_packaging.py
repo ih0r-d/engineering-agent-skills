@@ -42,7 +42,7 @@ class PackagingTests(unittest.TestCase):
         self.catalog = self.root / "catalog.json"
         self.catalog.write_text(json.dumps({"name": "engineering-agent-skills", "version": "0.1.0", "categories": [
             {"id": "engineering", "name": "Engineering", "skills": [{"id": "alpha", "version": "0.1.0"}]},
-            {"id": "delivery", "name": "Delivery", "skills": [{"id": "beta", "version": "0.2.3"}]},
+            {"id": "delivery", "name": "Delivery", "skills": [{"id": "beta"}]},
         ]}, indent=2) + "\n", encoding="utf-8")
 
         self.alpha = self.root / "skills/engineering/alpha"
@@ -139,8 +139,9 @@ class PackagingTests(unittest.TestCase):
         record = {"filename": filename, "skill_id": None, "size": path.stat().st_size,
                   "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         self.assertEqual({"product": "engineering-agent-skills", "mode": "toolkit", "source_revision": revision,
-                          "toolkit_version": "0.1.0", "skills": {"alpha": "0.1.0", "beta": "0.2.3"},
+                          "toolkit_version": "0.1.0", "skills": {"alpha": "0.1.0", "beta": "0.1.0"},
                           "artifacts": [record]}, self.read_manifest())
+        self.assertEqual({self.read_manifest()["toolkit_version"]}, set(self.read_manifest()["skills"].values()))
         sums = (self.output / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
         self.assertEqual([f"{record['sha256']}  {filename}",
                           f"{hashlib.sha256((self.output / 'manifest.json').read_bytes()).hexdigest()}  manifest.json"], sums)
@@ -150,10 +151,10 @@ class PackagingTests(unittest.TestCase):
     def test_independent_selection_multiple_all_and_combined(self) -> None:
         for mode, options, names in (
             ("skills", ["--skill", "alpha"], {"alpha-0.1.0.zip"}),
-            ("skills", ["--skill", "beta", "--skill", "alpha"], {"alpha-0.1.0.zip", "beta-0.2.3.zip"}),
-            ("skills", ["--all-skills"], {"alpha-0.1.0.zip", "beta-0.2.3.zip"}),
+            ("skills", ["--skill", "beta", "--skill", "alpha"], {"alpha-0.1.0.zip", "beta-0.1.0.zip"}),
+            ("skills", ["--all-skills"], {"alpha-0.1.0.zip", "beta-0.1.0.zip"}),
             ("combined", ["--skill", "alpha"], {"alpha-0.1.0.zip", "engineering-agent-skills-0.1.0.zip"}),
-            ("combined", ["--all-skills"], {"alpha-0.1.0.zip", "beta-0.2.3.zip", "engineering-agent-skills-0.1.0.zip"}),
+            ("combined", ["--all-skills"], {"alpha-0.1.0.zip", "beta-0.1.0.zip", "engineering-agent-skills-0.1.0.zip"}),
         ):
             with self.subTest(mode=mode, options=options):
                 self.run_cli("build", mode, "--rev", "HEAD", *options)
@@ -161,7 +162,7 @@ class PackagingTests(unittest.TestCase):
                 self.assertEqual(names, {item["filename"] for item in manifest["artifacts"]})
                 self.assertEqual(mode, manifest["mode"])
                 self.assertEqual(mode == "combined", "toolkit_version" in manifest)
-                expected_skills = {"alpha": "0.1.0", "beta": "0.2.3"} if len(names) > 1 else {"alpha": "0.1.0"}
+                expected_skills = {"alpha": "0.1.0", "beta": "0.1.0"} if len(names) > 1 else {"alpha": "0.1.0"}
                 self.assertEqual(expected_skills, manifest["skills"])
                 with ZipFile(self.alpha_archive()) as archive:
                     self.assertTrue(all(name.startswith("alpha/") for name in archive.namelist()))

@@ -170,6 +170,28 @@ class GitHub:
             "draft": True, "prerelease": False, "make_latest": "false",
         })
 
+    def ensure_annotated_tag(self, tag: str, commit: str, message: str) -> None:
+        """Create a release tag once; retries accept only the same immutable target."""
+        existing = self.tag_commit(tag, annotated=True)
+        if existing is not None:
+            if existing != commit:
+                raise SkillError(f"Release tag {tag} already points to a different commit")
+            return
+        created = self.request("/git/tags", method="POST", fields={
+            "tag": tag, "message": message, "object": commit, "type": "commit",
+        })
+        oid = created.get("sha")
+        if not isinstance(oid, str) or not SHA.fullmatch(oid):
+            raise SkillError(f"GitHub did not create the annotated tag object for {tag}")
+        try:
+            self.request("/git/refs", method="POST", fields={"ref": f"refs/tags/{tag}", "sha": oid})
+        except GitHubError:
+            # Another retry may have won the create-ref race. Never move a ref.
+            if self.tag_commit(tag, annotated=True) != commit:
+                raise
+        if self.tag_commit(tag, annotated=True) != commit:
+            raise SkillError(f"Could not verify newly created release tag {tag}")
+
     def upload(self, release_id: int, path: Path) -> None:
         self.request(f"/releases/{release_id}/assets?name={quote(path.name, safe='')}",
                      method="POST", raw=path.read_bytes())

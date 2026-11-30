@@ -318,7 +318,7 @@ class InstallerTests(unittest.TestCase):
         catalog_file.write_text(json.dumps({
             "name": "engineering-agent-skills", "version": "0.1.0",
             "categories": [{"id": "software-engineering", "name": "Software Engineering",
-                            "skills": [{"id": "sample-skill", "version": "0.1.0"}]}],
+                            "skills": [{"id": "sample-skill"}]}],
         }), encoding="utf-8")
         manifest = ("---\nname: sample-skill\ndescription: >-\n  Review sample changes.\n"
                     "compatibility: Requires Git\nmetadata: {author: 'Example team'}\n"

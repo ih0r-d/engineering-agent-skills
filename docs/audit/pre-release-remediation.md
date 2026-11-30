@@ -166,7 +166,7 @@ transaction never dereferences a selected tag into another ref. Coordinate with 
 prevent concurrent publication. A completed remote deletion can precede a rejected local
 transaction. Inspect both sides before any retry. Git tag regressions use a disposable bare remote;
 release workflow regressions mock GitHub responses.
-[Tag retirement procedure](../releases.md#inspect-or-retire-release-tags)
+[Historical tag inventory and retirement analysis](pre-release-audit.md#18-current-local-and-remote-tag-status)
 
 ## 13. Repository changes
 

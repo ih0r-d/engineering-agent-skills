@@ -84,12 +84,11 @@ correspondence to the selected source. Release eligibility also depends on the s
 gates, the applicable released baselines, and the publication policy.
 
 Use `task version:check -- --rev REV` to inspect the same committed candidate. When published
-baselines exist, pass `--toolkit-base REV` for a toolkit release and repeat `--skill-base ID=REV`
-for independently released skills. Combine those options for a combined release. Packaging can start
-from the first versioned commit, before any tags exist. Unversioned historical catalogs remain
-readable by `version:diff`. [Versioning policy](versioning.md)
+baselines exist, pass `--toolkit-base REV`. Packaging can start from the first versioned commit,
+before any tags exist. Historical v0.1.0 catalogs with skill version fields remain readable as
+release baselines. [Versioning policy](versioning.md)
 
-The manual release workflow verifies the chosen commit and each release batch before any approved
-publication. Native installation and distribution are planned for
+The release workflow verifies the chosen commit and toolkit batch before approved publication.
+Native installation and distribution are planned for
 [ih0r-d/marketplace](https://github.com/ih0r-d/marketplace). [Release workflow](releases.md) ·
 [Repository architecture](architecture.md)
