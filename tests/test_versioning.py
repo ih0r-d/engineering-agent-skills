@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 import json
 from pathlib import Path
 import sys
@@ -23,12 +24,12 @@ class UnifiedVersionTests(unittest.TestCase):
 
     def test_catalog_has_one_version_source_for_all_skills(self) -> None:
         catalog = skills.read_catalog()
-        self.assertEqual("0.1.0", catalog["version"])
         entries = list(skills.catalog_entries(catalog))
-        self.assertEqual(23, len(entries))
+        self.assertTrue(entries)
         self.assertTrue(all(set(entry) == {"id"} for _, entry in entries))
         snapshot = versioning.working_snapshot(catalog)
-        self.assertEqual({"0.1.0"}, {package.version for package in snapshot.packages.values()})
+        self.assertEqual({entry["id"]: catalog["version"] for _, entry in entries},
+                         {name: package.version for name, package in snapshot.packages.items()})
 
     def test_v010_catalog_with_skill_versions_remains_readable(self) -> None:
         historic = {"name": "engineering-agent-skills", "version": "0.1.0", "categories": [
@@ -43,11 +44,13 @@ class UnifiedVersionTests(unittest.TestCase):
 
     def test_release_bump_changes_only_authoritative_catalog_version(self) -> None:
         catalog = skills.read_catalog()
+        original = deepcopy(catalog)
+        before = original["version"]
+        major, minor, patch = skills.version_parts(before)
+        after = f"{major}.{minor}.{patch + 1}"
         args = type("Args", (), {"increment": "patch"})()
-        self.assertEqual([("engineering-agent-skills", "0.1.0", "0.1.1")],
-                         versioning.bump_catalog(catalog, args))
-        self.assertEqual("0.1.1", catalog["version"])
-        self.assertTrue(all(set(entry) == {"id"} for _, entry in skills.catalog_entries(catalog)))
+        self.assertEqual([(original["name"], before, after)], versioning.bump_catalog(catalog, args))
+        self.assertEqual(original | {"version": after}, catalog)
 
     def test_released_toolkit_version_cannot_reuse_changed_contents(self) -> None:
         catalog = skills.read_catalog()

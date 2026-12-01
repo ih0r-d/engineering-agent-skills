@@ -179,18 +179,43 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual("0.1.1", candidate.versions["toolkit"])
         self.assertEqual("", self.git("status", "--porcelain"))
 
-    def test_new_changelog_keeps_legacy_skill_baselines_without_skill_release_sections(self):
-        from release import Published
-
-        candidate = release_candidate.Candidate(self.source, {"toolkit": "0.1.1"},
-                                                {"alpha/v0.1.0": self.source}, {})
-        history = release.History({}, None, {}, {"alpha/v0.1.0": Published(self.source, None)})
-        rendered = release_candidate.render(candidate, versioning.baseline_snapshot(self.source)[1], history)
-        self.assertIn("## v0.1.1", rendered)
+    def test_new_changelog_preserves_curated_toolkit_history_from_source(self):
+        path = self.root / "CHANGELOG.md"
+        path.write_text("# Changelog\n\n## v0.1.0\n\nPrepared candidate. Verify publication.\n"
+                        "\n## alpha/v0.1.0\n\nPublished from an obsolete workflow.\n")
+        baseline = self.commit("chore: record legacy preparation")
+        toolkit_section = "## v0.1.0\n\n- Initial toolkit with 21 skills.\n"
+        path.write_text(f"# Changelog\n\n{toolkit_section}")
+        catalog_path = self.root / "catalog.json"
+        catalog = skills.read_catalog(catalog_path)
+        catalog["categories"][0]["skills"].append({"id": "gamma"})
+        catalog_path.write_text(json.dumps(catalog) + "\n")
+        skill_path = self.root / "skills/engineering/gamma/SKILL.md"
+        skill_path.parent.mkdir()
+        skill_path.write_text("---\nname: gamma\ndescription: Fixture\n---\n# Fixture\n")
+        source = self.commit("feat: improve the toolkit")
+        published = release.Published(baseline, versioning.baseline_snapshot(baseline)[1])
+        baselines = {"v0.1.0": baseline, "alpha/v0.1.0": baseline}
+        history = release.History({}, published, {}, dict.fromkeys(baselines, published))
+        candidate = release_candidate.Candidate(source, {"toolkit": "0.1.1"}, baselines, {})
+        snapshot = versioning.baseline_snapshot(source)[1]
+        generate = release.changelog.render_changes
+        generate.reset_mock()
+        rendered = release_candidate.render(candidate, snapshot, history)
+        generate.assert_called_once_with(source, baseline, skill=None, path="")
+        self.assertIn("## v0.1.1\n\n### Changes\n\n- Add feature", rendered)
+        self.assertIn("### Added skills\n\n- `gamma`", rendered)
+        self.assertTrue(rendered.endswith(toolkit_section))
         self.assertNotIn("## alpha/v0.1.0", rendered)
         self.assertNotIn("Prepared candidate", rendered)
         self.assertNotIn("Published from", rendered)
-        self.assertEqual({"alpha/v0.1.0"}, release_candidate.read_candidate(rendered).baselines.keys())
+        self.assertEqual(baselines, release_candidate.read_candidate(rendered).baselines)
+
+        path.write_text("# Changelog\n")
+        missing_history = self.commit("docs: remove the historical section")
+        candidate = release_candidate.Candidate(missing_history, candidate.versions, baselines, {})
+        with self.assertRaisesRegex(skills.SkillError, "must match verified published releases"):
+            release_candidate.render(candidate, snapshot, history)
 
 
 if __name__ == "__main__":

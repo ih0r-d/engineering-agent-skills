@@ -1,5 +1,7 @@
 """Verify git-cliff rendering ranges and toolkit changelog membership."""
 
+from contextlib import redirect_stdout
+from io import StringIO
 import os
 from pathlib import Path
 import shutil
@@ -12,7 +14,6 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tooling"))
 
 import changelog
-import release
 import skills
 import versioning
 
@@ -54,25 +55,17 @@ class ChangelogTests(unittest.TestCase):
         versioning.git("commit", "-qm", message)
         return versioning.git("rev-parse", "HEAD").decode().strip()
 
-    def test_initial_changelog_and_published_toolkit_history(self) -> None:
-        history = release.History({"v0.1.0": {"draft": True}}, None, {})
-        initial = changelog.toolkit_changelog(self.revision, history)
-        self.assertIn("No toolkit releases have been published", initial)
-        self.assertNotIn("## 0.1.0", initial)
-        snapshot = versioning.Snapshot({}, {})
-        history.published.update({
-            "v0.1.0": release.Published(self.first, snapshot),
-            "alpha/v0.2.0": release.Published(self.move, snapshot),
-            "v0.2.0": release.Published(self.revision, snapshot),
-            "v0.3.0": release.Published(self.head, snapshot),
-        })
-        with patch.object(changelog, "render_changes", return_value="### Features\n- Verified fixture") as render:
-            current = changelog.toolkit_changelog(self.revision, history)
-        self.assertIn("## 0.2.0", current)
-        self.assertIn("## 0.1.0", current)
-        self.assertNotIn("## 0.3.0", current)
-        self.assertEqual([(self.revision, self.first), (self.first, None)],
-                         [call.args for call in render.call_args_list])
+    def test_cli_preserves_committed_changelog_without_regenerating_history(self) -> None:
+        path = self.root / "CHANGELOG.md"
+        original = "# Changelog\n\n## v0.1.0\n\n- Initial toolkit\n"
+        path.write_text(original)
+        revision = self.record("docs: summarize initial toolkit")
+        path.write_text("# Changelog\n")
+        with (patch.object(sys, "argv", ["changelog.py", "--rev", revision]),
+              patch.object(changelog, "render_changes") as render, redirect_stdout(StringIO())):
+            self.assertEqual(0, changelog.main())
+        render.assert_not_called()
+        self.assertEqual(original, path.read_text())
 
     def test_git_cliff_command_uses_resolved_range_and_historical_paths(self) -> None:
         real_run = subprocess.run

@@ -7,8 +7,8 @@ version or release tag.
 
 Use stable `MAJOR.MINOR.PATCH` values without a `v` prefix. During `0.x`, patch releases contain
 compatible corrections and smaller improvements, minor releases add substantial capabilities or make
-incompatible changes, and major releases mark an approved stable-contract transition. The current
-development version is `0.1.0`; this refactoring does not advance it.
+incompatible changes, and major releases mark an approved stable-contract transition. Run
+`task version` to show the current development version.
 [Semantic Versioning](https://semver.org/) ·
 [Agent Skills specification](https://agentskills.io/specification)
 
