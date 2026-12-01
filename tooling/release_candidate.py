@@ -131,26 +131,29 @@ def changes_for(target: Target, source: str, snapshot: versioning.Snapshot, hist
     baseline = published_before(target, source, history)
     changes = changelog.render_changes(source, baseline.commit if baseline else None, skill=target.skill,
                                        path=snapshot.packages[target.skill].path if target.skill else "")
-    return changes or EMPTY
+    sections = [changes] if changes else []
+    if baseline and target.skill is None:
+        before, after = baseline.snapshot.packages.keys(), snapshot.packages.keys()
+        for title, names in (("Added skills", after - before), ("Removed skills", before - after)):
+            if names:
+                sections.append(f"### {title}\n\n" + "\n".join(f"- `{name}`" for name in sorted(names)))
+    return "\n\n".join(sections) or EMPTY
 
 
 def render(candidate: Candidate, snapshot: versioning.Snapshot, history) -> str:
     history = frozen_history(candidate, history)
+    existing = sections(source_file(candidate.source, "CHANGELOG.md"))
+    historical = {tag: changes for tag, changes in existing.items() if target_from_tag(tag).skill is None}
+    published = {tag for tag in history.published if target_from_tag(tag).skill is None}
+    if historical.keys() != published:
+        raise SkillError("Toolkit changelog sections at the preparation source must match verified published releases")
     metadata = json.dumps({"source": candidate.source, "versions": candidate.versions,
                            "baselines": candidate.baselines}, sort_keys=True, separators=(",", ":"))
-    lines = ["# Changelog", "", f"{PREPARATION_HEADER}{metadata} -->", ""]
+    lines = ["# Changelog", "", f"{PREPARATION_HEADER}{metadata} -->", "",
+             "This file records concise, user-facing toolkit changes by release.", ""]
     for target in candidate.targets:
         lines.extend([f"## {target.tag}", "", changes_for(target, candidate.source, snapshot, history), ""])
-    tags = sorted((tag for tag in history.published if target_from_tag(tag).skill is None),
-                  key=lambda tag: version_parts(target_from_tag(tag).version), reverse=True)
-    for tag in tags:
-        record = history.published[tag]
-        text = source_file(record.commit, "CHANGELOG.md") if versioning.git(
-            "ls-tree", record.commit, "--", "CHANGELOG.md") else ""
-        prepared = read_candidate(text)
-        changes = prepared.changes.get(tag) if prepared else None
-        if changes is None:
-            changes = changes_for(target_from_tag(tag), record.commit, record.snapshot, history)
+    for tag, changes in historical.items():
         lines.extend([f"## {tag}", "", changes, ""])
     return "\n".join(lines)
 

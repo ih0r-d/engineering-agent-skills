@@ -11,7 +11,7 @@ import sys
 
 import skills
 from github_release import GitHub
-from skills import SkillError, version_parts
+from skills import SkillError
 from versioning import git
 
 CONFIG = Path(__file__).resolve().parents[1] / "cliff.toml"
@@ -61,47 +61,29 @@ def render_changes(commit: str, base: str | None, *, skill: str | None = None, p
     return result.stdout.strip()
 
 
-def toolkit_changelog(revision: str, history) -> str:
-    from release import Target, published_before, target_from_tag
-
-    ancestors = set(git("rev-list", revision).decode().splitlines())
-    published = [(target_from_tag(tag).version, record) for tag, record in history.published.items()
-                 if target_from_tag(tag).skill is None and record.commit in ancestors]
-    lines = ["# Changelog", "", "This changelog records published toolkit releases.", ""]
-    if not published:
-        lines.append("No toolkit releases have been published.")
-    for version, record in sorted(published, key=lambda item: version_parts(item[0]), reverse=True):
-        baseline = published_before(Target(None, version), record.commit, history)
-        changes = render_changes(record.commit, baseline.commit if baseline else None)
-        lines.extend([f"## {version}", "", f"Source commit `{record.commit}`.", "",
-                      changes or "No Conventional Commits in this range.", ""])
-    return "\n".join(lines).rstrip() + "\n"
-
-
 def main() -> int:
     from release import released_history
     from release_candidate import read_candidate, render, source_file
     from versioning import baseline_snapshot
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rev", required=True, help="Committed candidate or upper bound for legacy published history")
+    parser.add_argument("--rev", required=True, help="Committed changelog or release candidate to verify")
     parser.add_argument("--check", action="store_true", help="Verify CHANGELOG.md without writing it")
     args = parser.parse_args()
     try:
         revision = git("rev-parse", "--verify", "--end-of-options", f"{args.rev}^{{commit}}").decode().strip()
-        remote = GitHub(github_repository(), os.environ.get("GH_TOKEN", ""), public=True)
-        history = released_history(remote)
-        prepared = read_candidate(source_file(revision, "CHANGELOG.md"))
-        text = (render(prepared, baseline_snapshot(revision)[1], history) if prepared else
-                toolkit_changelog(revision, history))
+        text = source_file(revision, "CHANGELOG.md")
+        if prepared := read_candidate(text):
+            remote = GitHub(github_repository(), os.environ.get("GH_TOKEN", ""), public=True)
+            text = render(prepared, baseline_snapshot(revision)[1], released_history(remote))
         output = skills.REPOSITORY / "CHANGELOG.md"
         if args.check:
             if output.read_text(encoding="utf-8") != text:
-                raise SkillError("CHANGELOG.md differs from verified release history. Check the selected revision.")
-            print("PASS: CHANGELOG.md matches verified release history")
+                raise SkillError("CHANGELOG.md differs from the expected changelog for the selected revision")
+            print("PASS: CHANGELOG.md matches the selected revision")
         else:
             output.write_text(text, encoding="utf-8")
-            print("Wrote CHANGELOG.md from verified release history")
+            print("Wrote CHANGELOG.md for the selected revision")
     except (SkillError, OSError, KeyError, TypeError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2

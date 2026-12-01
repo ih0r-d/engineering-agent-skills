@@ -149,7 +149,7 @@ def prepare_proposal(source: str, remote: GitHub, env: dict[str, str]) -> Propos
                   "### Changelog summary", ""])
     for tag, changes in recorded.changes.items():
         count = sum(line.startswith("- ") for line in changes.splitlines())
-        lines.append(f"- `{tag}`: {changes.splitlines()[0]} {count} Conventional Commit entries.")
+        lines.append(f"- `{tag}`: {changes.splitlines()[0]} {count} changelog entries.")
     lines.extend(["", "Validation: published baselines, version transitions, tag conflicts, and deterministic changelog passed.",
                   "", "Review the generated changelog for the release notes. Merge only after required checks pass.", ""])
     return Proposal(candidate, files, "\n".join(lines), "".join(diff))
